@@ -1,4 +1,7 @@
+"""Helpers for filtering/featurizing sequence-like columns."""
+
 import pandas as pd
+
 
 def count_xy_pairs(value):
     """
