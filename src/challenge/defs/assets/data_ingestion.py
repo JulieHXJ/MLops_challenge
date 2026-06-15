@@ -6,14 +6,15 @@ import dagster as dg
 import pandas as pd
 from dotenv import load_dotenv
 
+from challenge.defs.io_managers import csv_io_manager
 from challenge.defs.utils.metadata_helper import metadata_extractor
 from challenge.defs.resources.data_loader import read_and_consolidate_data
-from challenge.defs.utils.lakefs_utils import upload_and_commit_file
+from challenge.lakefs.utils import upload_and_commit_file
 
 load_dotenv()
 
 
-@dg.asset
+@dg.asset(io_manager_key="io_manager")
 def data_ingestion(context: dg.AssetExecutionContext) -> pd.DataFrame:
     """Ingests data from CSV files and returns a consolidated DataFrame.
 
@@ -30,24 +31,6 @@ def data_ingestion(context: dg.AssetExecutionContext) -> pd.DataFrame:
     output_path = ingested_data_dir + "/ingested_data.csv"
     main_data.to_csv(output_path, index=False)
 
-    # lakefs_result = upload_and_commit_file(
-    #     local_file_path=output_path,
-    #     lakefs_object_path=lakefs_ingested_path,
-    #     commit_message="Ingest raw material CSV files into consolidated dataset",
-    #     commit_metadata={
-    #         "dagster_asset": "data_ingestion",
-    #         "num_rows": str(len(main_data)),
-    #         "num_columns": str(len(main_data.columns)),
-    #     },
-    # )
-
-    context.add_output_metadata(
-        metadata={
-            **metadata_extractor(main_data),
-            "local_output_path": dg.MetadataValue.path(output_path),
-            # "lakefs_uri": dg.MetadataValue.text(lakefs_result["lakefs_uri"]),
-            # "lakefs_commit_id": dg.MetadataValue.text(lakefs_result["commit_id"]),
-        }
-    )
+    context.add_output_metadata(metadata=metadata_extractor(main_data))
 
     return main_data
