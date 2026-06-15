@@ -4,7 +4,7 @@ import os
 
 from dotenv import load_dotenv, find_dotenv
 from lakefs_spec import LakeFSFileSystem
-import lakefs
+from lakefs.client import Client
 
 
 # load_dotenv(find_dotenv())
