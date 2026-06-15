@@ -1,6 +1,8 @@
-from dagster import Definitions, definitions, load_assets_from_package_module
-from challenge.defs import assets
+"""Definitions for the challenge data assets."""
 
+from dagster import Definitions, definitions, load_assets_from_package_module
+
+from challenge.defs import assets
 
 asset_defs = load_assets_from_package_module(assets)
 
