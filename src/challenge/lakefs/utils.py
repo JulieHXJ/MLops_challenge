@@ -69,7 +69,7 @@ def commit_lakefs_branch(message: str, metadata: dict | None = None) -> str:
 
     config = get_lakefs_config()
 
-    client = lakefs.Client(
+    client = Client(
         host=config["endpoint"],
         username=config["access_key_id"],
         password=config["secret_access_key"],
