@@ -6,12 +6,12 @@ import dagster as dg
 import pandas as pd
 from dotenv import load_dotenv
 
-from challenge.defs.assets.helper import metadata_extractor
+from challenge.defs.utils.data_ingestion_helper import metadata_extractor
 
 load_dotenv()
 
 
-def process_data(folder: str) -> pd.DataFrame:
+def _read_and_consolidate_data(folder: str) -> pd.DataFrame:
     """Read the data from the given folder and.
 
     return a consolidated DataFrame.
@@ -39,7 +39,7 @@ def data_ingestion(context: dg.AssetExecutionContext) -> pd.DataFrame:
     """
     data_folder = os.getenv("DATA_FOLDER")
 
-    main_data = process_data(data_folder)
+    main_data = _read_and_consolidate_data(data_folder)
 
     context.add_output_metadata(metadata=metadata_extractor(main_data))
     return main_data
