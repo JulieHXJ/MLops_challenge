@@ -3,6 +3,7 @@
 
 Rohdaten/
 output/
+data/
 
 # Dagster
 .tmp*
