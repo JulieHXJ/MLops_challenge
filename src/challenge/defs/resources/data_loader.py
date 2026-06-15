@@ -1,6 +1,10 @@
-import os
+"""Helpers for loading raw material CSV files into a consolidated DataFrame."""
+
 import glob
+import os
+
 import pandas as pd
+
 
 def read_single_material_file(file_path: str) -> pd.DataFrame:
     """
