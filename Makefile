@@ -26,7 +26,7 @@ mlflow:
 	uv run mlflow ui --port 5000
 
 api:
-	DYLD_LIBRARY_PATH=$(LIBOMP_PATH):$$DYLD_LIBRARY_PATH uv run uvicorn material_prediction.api.main:app --reload --port 8001
+	DYLD_LIBRARY_PATH=$(LIBOMP_PATH):$$DYLD_LIBRARY_PATH uv run uvicorn challenge.api.main:app --reload --port 8001
 
 check-xgboost:
 	DYLD_LIBRARY_PATH=$(LIBOMP_PATH):$$DYLD_LIBRARY_PATH uv run python -c "from xgboost import XGBRegressor; print('xgboost ok')"
