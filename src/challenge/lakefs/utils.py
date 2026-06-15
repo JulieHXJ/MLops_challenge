@@ -7,7 +7,7 @@ from lakefs_spec import LakeFSFileSystem
 import lakefs
 
 
-load_dotenv(find_dotenv())
+# load_dotenv(find_dotenv())
 
 
 def get_lakefs_config() -> dict:
