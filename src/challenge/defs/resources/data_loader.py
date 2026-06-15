@@ -20,11 +20,9 @@ def read_single_material_file(file_path: str) -> pd.DataFrame:
 
     return data
 
-def read_and_consolidate_data(folder: str) -> pd.DataFrame:
-    """Read the data from the given folder and.
 
-    return a consolidated DataFrame.
-    """
+def read_and_consolidate_data(folder: str) -> pd.DataFrame:
+    """Read all material CSV files in `folder` and return a consolidated DataFrame."""
     csv_files = sorted(glob.glob(os.path.join(folder, "material*.csv")))
 
     all_materials = []
