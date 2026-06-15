@@ -1,5 +1,6 @@
+"""Utilities for interacting with lakeFS (uploading objects and committing branches)."""
+
 import os
-from pathlib import Path
 
 from dotenv import load_dotenv, find_dotenv
 from lakefs_spec import LakeFSFileSystem
