@@ -14,7 +14,7 @@ def get_lakefs_config() -> dict:
     """
     Read lakeFS configuration from environment variables.
     """
-
+    load_dotenv(find_dotenv())
     config = {
         "endpoint": os.getenv("LAKEFS_ENDPOINT"),
         "access_key_id": os.getenv("LAKEFS_ACCESS_KEY_ID"),
