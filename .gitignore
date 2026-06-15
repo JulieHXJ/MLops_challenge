@@ -433,3 +433,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+mlflow.db
+mlruns/
+mlartifacts/
