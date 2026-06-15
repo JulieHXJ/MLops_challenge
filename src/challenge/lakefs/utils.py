@@ -55,7 +55,8 @@ def upload_file_to_lakefs(
 
     with open(local_file_path, "rb") as local_file:
         with fs.open(lakefs_uri, "wb") as lakefs_file:
-            lakefs_file.write(local_file.read())
+            for chunk in iter(lambda: local_file.read(1024 * 1024), b""):
+                lakefs_file.write(chunk)
 
     return lakefs_uri
 
