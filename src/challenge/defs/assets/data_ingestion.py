@@ -7,40 +7,40 @@ import pandas as pd
 from dotenv import load_dotenv
 
 from challenge.defs.io_managers import csv_io_manager
-from challenge.defs.utils.data_ingestion_helper import metadata_extractor
+from challenge.defs.utils.metadata_helper import metadata_extractor
+from challenge.defs.resources.data_loader import read_and_consolidate_data
+# from challenge.lakefs.utils import upload_and_commit_file
 
 load_dotenv()
 
 
-def _read_and_consolidate_data(folder: str) -> pd.DataFrame:
-    """Read the data from the given folder and.
-
-    return a consolidated DataFrame.
-    """
-    try:
-        main_data = pd.DataFrame()
-        for i in range(1, 700):
-            data = pd.read_csv(f"{folder}/material{i:03d}.csv")
-            data = data.T
-            data.columns = data.iloc[0]
-            data = data.drop(data.index[0])
-            main_data = pd.concat([main_data, data], ignore_index=True)
-        main_data = main_data.reset_index(drop=True)
-        return main_data
-    except Exception as e:
-        raise Exception(f"error occurred while processing data: {e}")
-
-
 @dg.asset(io_manager_key="io_manager")
-def data_ingestion(context: dg.AssetExecutionContext) -> pd.DataFrame:
+def ingested_data(context: dg.AssetExecutionContext) -> pd.DataFrame:
     """Ingests data from CSV files and returns a consolidated DataFrame.
 
-    set .env file with DATA_FOLDER variable
-    pointing to the folder containing the CSV files.
+    set .env file with RAW_DATA_FOLDER variable,
+    pointing to the folder containing all CSV files.
     """
     data_folder = os.getenv("RAW_DATA_FOLDER")
 
-    main_data = _read_and_consolidate_data(data_folder)
 
-    context.add_output_metadata(metadata=metadata_extractor(main_data))
-    return main_data
+    if data_folder is None:
+        raise ValueError(
+            "RAW_DATA_FOLDER is not set. Please define it in your .env file."
+        )
+
+    if not os.path.isdir(data_folder):
+        raise FileNotFoundError(
+            f"RAW_DATA_FOLDER does not exist or is not a directory: {data_folder}"
+        )
+
+    data = read_and_consolidate_data(data_folder)
+
+    context.add_output_metadata(
+        metadata={
+            **metadata_extractor(data),
+            "raw_data_folder": dg.MetadataValue.text(data_folder),
+        }
+    )
+
+    return data

@@ -3,7 +3,6 @@
 import pandas as pd
 from dagster import MetadataValue
 
-
 def metadata_extractor(data: pd.DataFrame) -> dict:
     """Extract metadata from the given data and return a dictionary."""
     try:
