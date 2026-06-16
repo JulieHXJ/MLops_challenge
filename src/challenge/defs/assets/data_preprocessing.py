@@ -1,21 +1,21 @@
 """Data Ingestion Asset."""
 
 import os
+
 import dagster as dg
 import pandas as pd
-
 from dotenv import load_dotenv
-from challenge.defs.io_managers import csv_io_manager
-from challenge.defs.utils.metadata_helper import metadata_extractor
-from challenge.defs.resources.data_loader import read_and_consolidate_data
 
+from challenge.defs.resources.data_loader import read_and_consolidate_data
 from challenge.defs.utils.config import (
     MANDATORY_FILTERS,
-    SEQUENCE_PAIR_COUNT_FILTERS,
     QUALITY_FLAG_FILTERS,
+    SEQUENCE_PAIR_COUNT_FILTERS,
 )
+from challenge.defs.utils.metadata_helper import metadata_extractor
 
 load_dotenv()
+
 
 @dg.asset(group_name="data", io_manager_key="io_manager")
 def ingested_data(context: dg.AssetExecutionContext) -> pd.DataFrame:
@@ -33,10 +33,11 @@ def ingested_data(context: dg.AssetExecutionContext) -> pd.DataFrame:
 
     if not os.path.isdir(data_folder):
         raise FileNotFoundError(
-            f"RAW_DATA_FOLDER does not exist or is not a directory: {data_folder}"
+            f"RAW_DATA_FOLDER does not exist: {data_folder}"
         )
 
     data = read_and_consolidate_data(data_folder)
+    data = data.drop(columns=["f052", "f088"])
 
     context.add_output_metadata(
         metadata={
@@ -44,24 +45,22 @@ def ingested_data(context: dg.AssetExecutionContext) -> pd.DataFrame:
             "raw_data_folder": dg.MetadataValue.text(data_folder),
         }
     )
-
     return data
 
 
-
 @dg.asset(group_name="data", io_manager_key="io_manager")
-def filtered_data(context: dg.AssetExecutionContext, ingested_data:pd.DataFrame) -> pd.DataFrame:
-    """
-    Apply mandatory filters and add a configurable f012 flag.
+def filtered_data(
+    context: dg.AssetExecutionContext, ingested_data: pd.DataFrame
+) -> pd.DataFrame:
+    """Apply mandatory filters and add a configurable f012 flag.
 
     filter:
-    - f023 == 0 
-    - f041 == 0 
+    - f023 == 0
+    - f041 == 0
     - f090 contains more than 5 pairs
 
     f012 is added as a configurable flag。
     """
-
     data = ingested_data.copy()
 
     cond_f023 = pd.to_numeric(data["f023"], errors="coerce").eq(
@@ -80,24 +79,24 @@ def filtered_data(context: dg.AssetExecutionContext, ingested_data:pd.DataFrame)
         .astype(str)
         .str.strip()
         .apply(
-            lambda value: 0
-            if value == ""
-            else len(value.split(f090_config["separator"]))
+            lambda value: (
+                0 if value == "" else len(value.split(f090_config["separator"]))
+            )
         )
         .gt(f090_config["min_pairs"])
-        
     )
 
     data["mandatory_filter"] = cond_f023 & cond_f041 & cond_f090
 
     flag_f012_value = QUALITY_FLAG_FILTERS["f012"]
 
-    data["flag_f012"] = (
-        pd.to_numeric(data["f012"], errors="coerce")
-        .eq(flag_f012_value)
+    data["flag_f012"] = pd.to_numeric(data["f012"], errors="coerce").eq(
+        flag_f012_value
     )
 
-    filtered = data[data["mandatory_filter"]].drop(columns=["mandatory_filter"]).copy() # only applied man filter
+    filtered = (
+        data[data["mandatory_filter"]].drop(columns=["mandatory_filter"]).copy()
+    )  # only applied man filter
 
     context.add_output_metadata(
         metadata={
@@ -109,12 +108,8 @@ def filtered_data(context: dg.AssetExecutionContext, ingested_data:pd.DataFrame)
             "passes_mandatory_filter_count": int(
                 data["mandatory_filter"].sum()
             ),
-            "f012_flag_count_after_filter": int(
-                filtered["flag_f012"].sum()
-            ),
+            "f012_flag_count_after_filter": int(filtered["flag_f012"].sum()),
         }
     )
 
     return filtered
-
-
