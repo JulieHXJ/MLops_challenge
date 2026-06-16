@@ -1,3 +1,5 @@
+"""Asset definitions for lakeFS-related data operations."""
+
 import os
 import tempfile
 
