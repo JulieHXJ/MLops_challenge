@@ -23,6 +23,8 @@ dev = [
     "dagster-dg-cli",
     "pytest>=9.1.0",
     "ruff>=0.15.17",
+    "notebook>=7.5.7",
+    "ipykernel>=7.3.0",
 ]
 
 [build-system]

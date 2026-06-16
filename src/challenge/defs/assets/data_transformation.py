@@ -52,5 +52,3 @@ def add_graph_features(
     )
 
     return df_features
-
-

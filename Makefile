@@ -1,4 +1,4 @@
-.PHONY: help install dagster mlflow api lakefs-start lakefs-stop clean test format dg
+.PHONY: help install dagster mlflow api lakefs-start lakefs-stop clean test format dg notebook
 
 LIBOMP_PATH := /opt/homebrew/opt/libomp/lib
 
@@ -15,6 +15,7 @@ help:
 	@echo "  make api            Start FastAPI app on port 8001"
 	@echo "  make lakefs-start   Start lakeFS with Podman on port 8000"
 	@echo "  make lakefs-stop    Stop lakeFS container"
+	@echo "  make notebook       Start Jupyter Notebook"
 	@echo "  make check-env 	 Check required environment variables"
 	@echo "  make test           Run tests"
 	@echo "  make lint           Run ruff lint checks"
@@ -55,6 +56,9 @@ lakefs-start:
 
 lakefs-stop:
 	@podman stop $(LAKEFS_CONTAINER) || true
+
+notebook:
+	uv run jupyter notebook
 
 check-env:
 	@echo "Checking required environment variables..."

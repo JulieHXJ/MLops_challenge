@@ -93,8 +93,8 @@ def filtered_data(
     )
 
     filtered = (
-        data[data["mandatory_filter"]].drop(columns=["mandatory_filter"]).copy()
-    )  # only applied man filter
+        data[data["mandatory_filter"]].drop(columns=["mandatory_filter", "f023", "f041"]).copy()
+    )  
 
     # drop rows having null values in f017 and f067
     df_filtered = filtered.dropna(subset=["f017", "f090", "f067"]).copy()
