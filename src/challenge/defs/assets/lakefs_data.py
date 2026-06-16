@@ -1,3 +1,5 @@
+"""Asset definitions for lakeFS-related data operations."""
+
 import tempfile
 
 import dagster as dg
@@ -5,15 +7,13 @@ import pandas as pd
 
 from challenge.lakefs.utils import upload_and_commit_file
 
+
 @dg.asset(group_name="lakefs")
 def upload_filtered_data_to_lakefs(
     context: dg.AssetExecutionContext,
     filtered_data: pd.DataFrame,
 ) -> dict:
-    """
-    Upload filtered_data to lakeFS and commit the branch.
-    """
-
+    """Upload filtered_data to lakeFS and commit the branch."""
     with tempfile.NamedTemporaryFile(
         mode="w",
         suffix=".csv",

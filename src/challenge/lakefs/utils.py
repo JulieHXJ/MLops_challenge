@@ -1,19 +1,19 @@
-"""Utilities for interacting with lakeFS (uploading objects and committing branches)."""
+"""Utilities for interacting with lakeFS.
+
+(uploading objects and committing branches).
+"""
 
 import os
 
-from dotenv import load_dotenv, find_dotenv
-from lakefs_spec import LakeFSFileSystem
+from dotenv import find_dotenv, load_dotenv
 from lakefs.client import Client
-
+from lakefs_spec import LakeFSFileSystem
 
 # load_dotenv(find_dotenv())
 
 
 def get_lakefs_config() -> dict:
-    """
-    Read lakeFS configuration from environment variables.
-    """
+    """Read lakeFS configuration from environment variables."""
     load_dotenv(find_dotenv())
     config = {
         "endpoint": os.getenv("LAKEFS_ENDPOINT"),
@@ -35,10 +35,7 @@ def upload_file_to_lakefs(
     local_file_path: str,
     lakefs_object_path: str,
 ) -> str:
-    """
-    Upload one local file to lakeFS.
-    """
-
+    """Upload one local file to lakeFS."""
     config = get_lakefs_config()
 
     fs = LakeFSFileSystem(
@@ -48,9 +45,7 @@ def upload_file_to_lakefs(
     )
 
     lakefs_uri = (
-        f"lakefs://{config['repo']}/"
-        f"{config['branch']}/"
-        f"{lakefs_object_path}"
+        f"lakefs://{config['repo']}/{config['branch']}/{lakefs_object_path}"
     )
 
     with open(local_file_path, "rb") as local_file:
@@ -62,12 +57,10 @@ def upload_file_to_lakefs(
 
 
 def commit_lakefs_branch(message: str, metadata: dict | None = None) -> str:
-    """
-    Commit current changes on the configured lakeFS branch.
+    """Commit current changes on the configured lakeFS branch.
 
     Returns the commit ID.
     """
-
     config = get_lakefs_config()
 
     client = Client(
@@ -93,10 +86,7 @@ def upload_and_commit_file(
     commit_message: str,
     commit_metadata: dict | None = None,
 ) -> dict:
-    """
-    Upload a local file to lakeFS and commit the target branch.
-    """
-
+    """Upload a local file to lakeFS and commit the target branch."""
     lakefs_uri = upload_file_to_lakefs(
         local_file_path=local_file_path,
         lakefs_object_path=lakefs_object_path,

@@ -1,4 +1,4 @@
-.PHONY: help install dagster mlflow api check-xgboost check-env clean test lint format
+.PHONY: help install dagster mlflow api check-xgboost check-env clean test lint format dg
 
 LIBOMP_PATH := /opt/homebrew/opt/libomp/lib
 
@@ -21,6 +21,8 @@ install:
 
 dagster:
 	DYLD_LIBRARY_PATH=$(LIBOMP_PATH):$$DYLD_LIBRARY_PATH uv run dg dev
+
+dg: dagster
 
 mlflow:
 	uv run mlflow ui --port 5000
