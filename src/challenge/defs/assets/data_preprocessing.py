@@ -5,7 +5,6 @@ import os
 import dagster as dg
 import pandas as pd
 from dotenv import load_dotenv
-
 from challenge.defs.resources.data_loader import read_and_consolidate_data
 from challenge.defs.utils.config import (
     MANDATORY_FILTERS,
@@ -98,9 +97,12 @@ def filtered_data(
         data[data["mandatory_filter"]].drop(columns=["mandatory_filter"]).copy()
     )  # only applied man filter
 
+    # drop rows having null values in f017 and f067
+    df_filtered = filtered.dropna(subset=["f017", "f090", "f067"]).copy()
+
     context.add_output_metadata(
         metadata={
-            **metadata_extractor(filtered),
+            **metadata_extractor(df_filtered),
             "f012_flag_value": flag_f012_value,
             "f023_zero_count": int(cond_f023.sum()),
             "f041_zero_count": int(cond_f041.sum()),
@@ -108,8 +110,8 @@ def filtered_data(
             "passes_mandatory_filter_count": int(
                 data["mandatory_filter"].sum()
             ),
-            "f012_flag_count_after_filter": int(filtered["flag_f012"].sum()),
+            "f012_flag_count_after_filter": int(df_filtered["flag_f012"].sum()),
         }
     )
 
-    return filtered
+    return df_filtered
