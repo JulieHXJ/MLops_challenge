@@ -2,12 +2,10 @@ import os
 import pandas as pd
 from dagster import IOManager
 
-
-
 class CsvIOManager(IOManager):
 
-    def __init__(self, base_dir: str = "PROCESSED_DATA_DIR"):
-        self.base_dir = base_dir
+    def __init__(self, base_dir: str | None = None):
+         self.base_dir = base_dir or os.getenv("PROCESSED_DATA_DIR", "data/processed")
 
     def handle_output(self, context, obj):
         os.makedirs(self.base_dir, exist_ok=True)
