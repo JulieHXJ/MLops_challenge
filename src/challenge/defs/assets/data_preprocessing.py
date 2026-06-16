@@ -37,7 +37,6 @@ def ingested_data(context: dg.AssetExecutionContext) -> pd.DataFrame:
         )
 
     data = read_and_consolidate_data(data_folder)
-    data = data.drop(columns=["f052", "f088"], errors="ignore")
 
     context.add_output_metadata(
         metadata={
@@ -61,7 +60,7 @@ def filtered_data(
 
     f012 is added as a configurable flag。
     """
-    data = ingested_data.copy()
+    data = ingested_data.copy().drop(columns=["f052", "f088"], errors="ignore")
 
     cond_f023 = pd.to_numeric(data["f023"], errors="coerce").eq(
         MANDATORY_FILTERS["f023"]
@@ -113,3 +112,5 @@ def filtered_data(
     )
 
     return filtered
+
+
