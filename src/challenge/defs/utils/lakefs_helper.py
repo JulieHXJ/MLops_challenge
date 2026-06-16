@@ -4,17 +4,18 @@
 """
 
 import os
+import lakefs
 
-from dotenv import find_dotenv, load_dotenv
 from lakefs.client import Client
+from dotenv import find_dotenv, load_dotenv
 from lakefs_spec import LakeFSFileSystem
-
-# load_dotenv(find_dotenv())
+from lakefs.exceptions import BadRequestException
 
 
 def get_lakefs_config() -> dict:
     """Read lakeFS configuration from environment variables."""
     load_dotenv(find_dotenv())
+
     config = {
         "endpoint": os.getenv("LAKEFS_ENDPOINT"),
         "access_key_id": os.getenv("LAKEFS_ACCESS_KEY_ID"),
@@ -31,32 +32,7 @@ def get_lakefs_config() -> dict:
     return config
 
 
-def upload_file_to_lakefs(
-    local_file_path: str,
-    lakefs_object_path: str,
-) -> str:
-    """Upload one local file to lakeFS."""
-    config = get_lakefs_config()
-
-    fs = LakeFSFileSystem(
-        host=config["endpoint"],
-        username=config["access_key_id"],
-        password=config["secret_access_key"],
-    )
-
-    lakefs_uri = (
-        f"lakefs://{config['repo']}/{config['branch']}/{lakefs_object_path}"
-    )
-
-    with open(local_file_path, "rb") as local_file:
-        with fs.open(lakefs_uri, "wb") as lakefs_file:
-            for chunk in iter(lambda: local_file.read(1024 * 1024), b""):
-                lakefs_file.write(chunk)
-
-    return lakefs_uri
-
-
-def commit_lakefs_branch(message: str, metadata: dict | None = None) -> str:
+def commit_lakefs_branch(message: str, metadata: dict | None = None) -> str | None:
     """Commit current changes on the configured lakeFS branch.
 
     Returns the commit ID.
@@ -69,35 +45,17 @@ def commit_lakefs_branch(message: str, metadata: dict | None = None) -> str:
         password=config["secret_access_key"],
     )
 
-    repo = client.repository(config["repo"])
-    branch = repo.branch(config["branch"])
+    try:
+        commit = (
+            lakefs.Repository(config["repo"], client=client)
+            .branch(config["branch"])
+            .commit(message, metadata=metadata or {})
+        )
 
-    commit = branch.commit(
-        message=message,
-        metadata=metadata or {},
-    )
+        return commit.id
 
-    return commit.id
+    except BadRequestException as error:
+        if "no changes" in str(error).lower():
+            return None
+        raise
 
-
-def upload_and_commit_file(
-    local_file_path: str,
-    lakefs_object_path: str,
-    commit_message: str,
-    commit_metadata: dict | None = None,
-) -> dict:
-    """Upload a local file to lakeFS and commit the target branch."""
-    lakefs_uri = upload_file_to_lakefs(
-        local_file_path=local_file_path,
-        lakefs_object_path=lakefs_object_path,
-    )
-
-    commit_id = commit_lakefs_branch(
-        message=commit_message,
-        metadata=commit_metadata,
-    )
-
-    return {
-        "lakefs_uri": lakefs_uri,
-        "commit_id": commit_id,
-    }

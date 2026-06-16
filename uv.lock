@@ -383,6 +383,8 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "dagster" },
+    { name = "dagster-dg-cli" },
+    { name = "dagster-webserver" },
     { name = "fastapi" },
     { name = "lakefs" },
     { name = "lakefs-spec" },
@@ -406,6 +408,8 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "dagster", specifier = "==1.12.21" },
+    { name = "dagster-dg-cli", specifier = ">=1.12.21" },
+    { name = "dagster-webserver", specifier = ">=1.12.21" },
     { name = "fastapi", specifier = ">=0.137.1" },
     { name = "lakefs" },
     { name = "lakefs-spec" },

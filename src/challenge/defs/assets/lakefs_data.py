@@ -16,7 +16,7 @@ load_dotenv(find_dotenv())
 # def upload_filtered_data(
 #     context: dg.AssetExecutionContext,
 #     filtered_data: pd.DataFrame,
-# ) -> dict:
+# ) -> dg.MaterializeResult:
 #     """
 #     Upload filtered_data to lakeFS and commit the branch.
 #     """
@@ -51,14 +51,19 @@ load_dotenv(find_dotenv())
 #         if local_file_path and os.path.exists(local_file_path):
 #             os.remove(local_file_path)
 
-#     context.add_output_metadata(
-#         metadata={
-#             "lakefs_uri": dg.MetadataValue.text(result["lakefs_uri"]),
-#             "commit_id": dg.MetadataValue.text(result["commit_id"]),
-#             "rows_uploaded": len(filtered_data),
-#             "columns_uploaded": len(filtered_data.columns),
-#             "lakefs_object_path": dg.MetadataValue.text(lakefs_object_path),
-#         }
-#     )
+#     metadata = {
+#     "lakefs_uri": dg.MetadataValue.text(result["lakefs_uri"]),
+#     "committed": result["committed"],
+#     "rows_uploaded": len(filtered_data),
+#     "columns_uploaded": len(filtered_data.columns),
+#     "lakefs_object_path": dg.MetadataValue.text(lakefs_object_path),
+# }
 
-#     return result
+#     if result["commit_id"] is not None:
+#         metadata["commit_id"] = dg.MetadataValue.text(result["commit_id"])
+#     else:
+#         metadata["commit_id"] = dg.MetadataValue.text(
+#             "No new commit: no changes detected"
+#         )
+
+#     return dg.MaterializeResult(metadata=metadata)
