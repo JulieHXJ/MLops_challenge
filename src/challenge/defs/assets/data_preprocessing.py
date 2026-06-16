@@ -9,6 +9,11 @@ from challenge.defs.io_managers import csv_io_manager
 from challenge.defs.utils.metadata_helper import metadata_extractor
 from challenge.defs.resources.data_loader import read_and_consolidate_data
 
+from challenge.defs.utils.config import (
+    MANDATORY_FILTERS,
+    SEQUENCE_PAIR_COUNT_FILTERS,
+    QUALITY_FLAG_FILTERS,
+)
 
 load_dotenv()
 
@@ -59,23 +64,33 @@ def filtered_data(context: dg.AssetExecutionContext, ingested_data:pd.DataFrame)
 
     data = ingested_data.copy()
 
-    flag_f012_value = int(os.getenv("FLAG_F012", "2"))# if flag not defined in env, use f012=2
+    cond_f023 = pd.to_numeric(data["f023"], errors="coerce").eq(
+        MANDATORY_FILTERS["f023"]
+    )
 
-    cond_f023 = pd.to_numeric(data["f023"], errors="coerce").eq(0)
-    cond_f041 = pd.to_numeric(data["f041"], errors="coerce").eq(0)
+    cond_f041 = pd.to_numeric(data["f041"], errors="coerce").eq(
+        MANDATORY_FILTERS["f041"]
+    )
+
+    f090_config = SEQUENCE_PAIR_COUNT_FILTERS["f090"]
 
     cond_f090 = (
         data["f090"]
         .fillna("")
         .astype(str)
         .str.strip()
-        .apply(lambda value: 0 if value == "" else len(value.split(";")))
-        .gt(5)
+        .apply(
+            lambda value: 0
+            if value == ""
+            else len(value.split(f090_config["separator"]))
+        )
+        .gt(f090_config["min_pairs"])
+        
     )
 
-    data["mandatory_filter"] = (
-        cond_f023 & cond_f041 & cond_f090
-    )
+    data["mandatory_filter"] = cond_f023 & cond_f041 & cond_f090
+
+    flag_f012_value = QUALITY_FLAG_FILTERS["f012"]
 
     data["flag_f012"] = (
         pd.to_numeric(data["f012"], errors="coerce")
@@ -87,12 +102,14 @@ def filtered_data(context: dg.AssetExecutionContext, ingested_data:pd.DataFrame)
     context.add_output_metadata(
         metadata={
             **metadata_extractor(filtered),
-            "f012_value": flag_f012_value,
+            "f012_flag_value": flag_f012_value,
             "f023_zero_count": int(cond_f023.sum()),
             "f041_zero_count": int(cond_f041.sum()),
-            "f090>5_pairs_count": int(cond_f090.sum()),
-            "passes_mandatory_filter_count": int(data["mandatory_filter"].sum()),
-            "f012_namespace_count_after_filter": int(
+            "f090_more_than_5_pairs_count": int(cond_f090.sum()),
+            "passes_mandatory_filter_count": int(
+                data["mandatory_filter"].sum()
+            ),
+            "f012_flag_count_after_filter": int(
                 filtered["flag_f012"].sum()
             ),
         }

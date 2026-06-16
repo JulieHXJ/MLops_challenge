@@ -3,20 +3,27 @@ TARGETS = [
     "f044", "f056", "f068", "f081", "f085"
 ]
 
-# MANDATORY_FILTERS = {
-#     "f023": 1,
-#     "f041": 1,
-# }
 
-RECOMMENDED_QUALITY_FILTER = {
-    "f012": 2
+MANDATORY_FILTERS = {
+    "f023": 0,
+    "f041": 0,
+}
+
+
+SEQUENCE_PAIR_COUNT_FILTERS = {
+    "f090": {
+        "min_pairs": 5,
+        "operator": ">",
+        "separator": ";",
+    }
+}
+
+
+QUALITY_FLAG_FILTERS = {
+    "f012": 1,
 }
 
 SEQUENCE_COLUMNS = ["f017", "f090"]
 
 RANDOM_STATE = 42
 TEST_SIZE = 0.2
-
-
-# filter flag
-FLAG_F012=1
