@@ -12,53 +12,53 @@ from challenge.defs.utils.lakefs_helper import upload_and_commit_file
 load_dotenv(find_dotenv())
 
 
-@dg.asset(group_name="lakefs")
-def upload_filtered_data(
-    context: dg.AssetExecutionContext,
-    filtered_data: pd.DataFrame,
-) -> dict:
-    """
-    Upload filtered_data to lakeFS and commit the branch.
-    """
+# @dg.asset(group_name="lakefs")
+# def upload_filtered_data(
+#     context: dg.AssetExecutionContext,
+#     filtered_data: pd.DataFrame,
+# ) -> dict:
+#     """
+#     Upload filtered_data to lakeFS and commit the branch.
+#     """
 
-    lakefs_object_path = os.getenv(
-        "LAKEFS_FILTERED_PATH",
-        "processed/filtered_data.csv",
-    )
+#     lakefs_object_path = os.getenv(
+#         "LAKEFS_FILTERED_PATH",
+#         "processed/filtered_data.csv",
+#     )
 
-    local_file_path = None
+#     local_file_path = None
 
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="w",
-            suffix=".csv",
-            delete=False,
-        ) as tmp_file:
-            local_file_path = tmp_file.name
-            filtered_data.to_csv(local_file_path, index=False)
+#     try:
+#         with tempfile.NamedTemporaryFile(
+#             mode="w",
+#             suffix=".csv",
+#             delete=False,
+#         ) as tmp_file:
+#             local_file_path = tmp_file.name
+#             filtered_data.to_csv(local_file_path, index=False)
 
-        result = upload_and_commit_file(
-            local_file_path=local_file_path,
-            lakefs_object_path=lakefs_object_path,
-            commit_message="Update filtered data asset",
-            commit_metadata={
-                "asset": "filtered_data",
-                "rows": str(len(filtered_data)),
-                "columns": str(len(filtered_data.columns)),
-            },
-        )
-    finally:
-        if local_file_path and os.path.exists(local_file_path):
-            os.remove(local_file_path)
+#         result = upload_and_commit_file(
+#             local_file_path=local_file_path,
+#             lakefs_object_path=lakefs_object_path,
+#             commit_message="Update filtered data asset",
+#             commit_metadata={
+#                 "asset": "filtered_data",
+#                 "rows": str(len(filtered_data)),
+#                 "columns": str(len(filtered_data.columns)),
+#             },
+#         )
+#     finally:
+#         if local_file_path and os.path.exists(local_file_path):
+#             os.remove(local_file_path)
 
-    context.add_output_metadata(
-        metadata={
-            "lakefs_uri": dg.MetadataValue.text(result["lakefs_uri"]),
-            "commit_id": dg.MetadataValue.text(result["commit_id"]),
-            "rows_uploaded": len(filtered_data),
-            "columns_uploaded": len(filtered_data.columns),
-            "lakefs_object_path": dg.MetadataValue.text(lakefs_object_path),
-        }
-    )
+#     context.add_output_metadata(
+#         metadata={
+#             "lakefs_uri": dg.MetadataValue.text(result["lakefs_uri"]),
+#             "commit_id": dg.MetadataValue.text(result["commit_id"]),
+#             "rows_uploaded": len(filtered_data),
+#             "columns_uploaded": len(filtered_data.columns),
+#             "lakefs_object_path": dg.MetadataValue.text(lakefs_object_path),
+#         }
+#     )
 
-    return result
+#     return result
