@@ -39,7 +39,7 @@ def upload_filtered_data(
 
         result = upload_and_commit_file(
             local_file_path=local_file_path,
-            lakefs_object_path=local_file_path,
+            lakefs_object_path=lakefs_object_path,
             commit_message="Update filtered data asset",
             commit_metadata={
                 "asset": "filtered_data",
