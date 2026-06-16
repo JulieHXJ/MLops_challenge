@@ -16,3 +16,7 @@ SEQUENCE_COLUMNS = ["f017", "f090"]
 
 RANDOM_STATE = 42
 TEST_SIZE = 0.2
+
+
+# filter flag
+FLAG_F012=1

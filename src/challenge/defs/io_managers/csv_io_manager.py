@@ -3,9 +3,10 @@ import pandas as pd
 from dagster import IOManager
 
 
+
 class CsvIOManager(IOManager):
 
-    def __init__(self, base_dir: str = "data/processed"):
+    def __init__(self, base_dir: str = "PROCESSED_DATA_DIR"):
         self.base_dir = base_dir
 
     def handle_output(self, context, obj):
