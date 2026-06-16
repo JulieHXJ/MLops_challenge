@@ -59,7 +59,7 @@ def filtered_data(
 
     f012 is added as a configurable flag。
     """
-    data = ingested_data.copy().drop(columns=["f052", "f088"], errors="ignore")
+    data = ingested_data.drop(columns=["f052", "f088"], errors="ignore").copy()
 
     cond_f023 = pd.to_numeric(data["f023"], errors="coerce").eq(
         MANDATORY_FILTERS["f023"]
