@@ -4,7 +4,6 @@
 """
 
 import os
-import lakefs_module
 
 from lakefs.client import Client
 from dotenv import find_dotenv, load_dotenv
