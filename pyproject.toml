@@ -4,6 +4,8 @@ requires-python = ">=3.10,<3.15"
 version = "0.1.0"
 dependencies = [
     "dagster==1.12.21",
+    "dagster-webserver>=1.12.21",
+    "dagster-dg-cli>=1.12.21",
     "fastapi>=0.137.1",
     "mlflow>=3.13.0",
     "numpy>=2.2.6",
@@ -21,6 +23,8 @@ dev = [
     "dagster-dg-cli",
     "pytest>=9.1.0",
     "ruff>=0.15.17",
+    "notebook>=7.5.7",
+    "ipykernel>=7.3.0",
 ]
 
 [build-system]

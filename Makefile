@@ -1,6 +1,11 @@
-.PHONY: help install dagster mlflow api check-xgboost check-env clean test lint format dg
+.PHONY: help install dagster mlflow api lakefs-start lakefs-stop clean test format dg notebook
 
 LIBOMP_PATH := /opt/homebrew/opt/libomp/lib
+
+LAKEFS_CONTAINER := lakefs
+LAKEFS_IMAGE := treeverse/lakefs:latest
+LAKEFS_PORT := 8000
+LAKEFS_SECRET ?= local-dev-secret
 
 help:
 	@echo "Available commands:"
@@ -8,11 +13,12 @@ help:
 	@echo "  make dagster        Start Dagster development server"
 	@echo "  make mlflow         Start MLflow UI on port 5000"
 	@echo "  make api            Start FastAPI app on port 8001"
-	@echo "  make check-xgboost  Check whether XGBoost can be imported"
-	@echo "  make check-env      Check required environment variables"
+	@echo "  make lakefs-start   Start lakeFS with Podman on port 8000"
+	@echo "  make lakefs-stop    Stop lakeFS container"
+	@echo "  make notebook       Start Jupyter Notebook"
+	@echo "  make check-env 	 Check required environment variables"
 	@echo "  make test           Run tests"
 	@echo "  make lint           Run ruff lint checks"
-	@echo "  make format         Format code with ruff"
 	@echo "  make clean          Remove generated local outputs and caches"
 
 
@@ -30,8 +36,29 @@ mlflow:
 api:
 	DYLD_LIBRARY_PATH=$(LIBOMP_PATH):$$DYLD_LIBRARY_PATH uv run uvicorn challenge.api.main:app --reload --port 8001
 
-check-xgboost:
-	DYLD_LIBRARY_PATH=$(LIBOMP_PATH):$$DYLD_LIBRARY_PATH uv run python -c "from xgboost import XGBRegressor; print('xgboost ok')"
+
+lakefs-start:
+	@podman machine start 2>/dev/null || true
+	@if podman ps -a --format "{{.Names}}" | grep -q "^$(LAKEFS_CONTAINER)$$"; then \
+		echo "Starting existing lakeFS container..."; \
+		podman start $(LAKEFS_CONTAINER); \
+	else \
+		echo "Creating and starting lakeFS container..."; \
+		podman run -d \
+			--name $(LAKEFS_CONTAINER) \
+			--pull=always \
+			-p $(LAKEFS_PORT):8000 \
+			-e LAKEFS_AUTH_ENCRYPT_SECRET_KEY="$(LAKEFS_SECRET)" \
+			$(LAKEFS_IMAGE) \
+			run --local-settings; \
+	fi
+	@echo "lakeFS should be available at http://localhost:$(LAKEFS_PORT)"
+
+lakefs-stop:
+	@podman stop $(LAKEFS_CONTAINER) || true
+
+notebook:
+	uv run jupyter notebook
 
 check-env:
 	@echo "Checking required environment variables..."
@@ -46,9 +73,6 @@ test:
 lint:
 	uv run ruff check .
 
-format:
-	uv run ruff format .
-
 clean:
 	rm -rf .pytest_cache
 	rm -rf .ruff_cache
@@ -56,3 +80,4 @@ clean:
 	rm -rf src/**/__pycache__
 	rm -rf tests/**/__pycache__
 	rm -f data/raw/ingested_data.csv
+	rm -f data/processed/filtered_data.csv
