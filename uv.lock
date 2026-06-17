@@ -517,6 +517,7 @@ dependencies = [
     { name = "dagster-webserver" },
     { name = "fastapi" },
     { name = "lakefs" },
+    { name = "lakefs-client" },
     { name = "lakefs-spec" },
     { name = "mlflow" },
     { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
@@ -544,6 +545,7 @@ requires-dist = [
     { name = "dagster-webserver", specifier = ">=1.12.21" },
     { name = "fastapi", specifier = ">=0.137.1" },
     { name = "lakefs" },
+    { name = "lakefs-client", specifier = ">=1.44.0" },
     { name = "lakefs-spec" },
     { name = "mlflow", specifier = ">=3.13.0" },
     { name = "numpy", specifier = ">=2.2.6" },
@@ -2387,6 +2389,19 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/b2/60/5cdf074905ac0bb1fe11570ad56e94f22df651d02b67ab267fbdf46bb561/lakefs-0.16.0.tar.gz", hash = "sha256:f17afa5f8d99a622e7d8088a57c74262ae058befc6a4eba7e4b6cc9704f84748", size = 34340, upload-time = "2026-04-10T16:37:22.478Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/31/af/15e3bb8b125795c008ff57fa2592130f5f25a0521726e44f3902f8903a60/lakefs-0.16.0-py3-none-any.whl", hash = "sha256:a513bc8b5a64d31b1ed75ce11aee803de84c1e9c11207a042acd874012799b0b", size = 39324, upload-time = "2026-04-10T16:37:21.451Z" },
+]
+
+[[package]]
+name = "lakefs-client"
+version = "1.44.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "python-dateutil" },
+    { name = "urllib3" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/1e/0d/b28a775c6d18b7339df39c9a458f4a251d2dc04cf88cad2a4fff9b5e37a7/lakefs_client-1.44.0.tar.gz", hash = "sha256:4e93c807343d40496f6260114b0f7922f69667b0b02f58b5fef5da3af624fd3f", size = 135674, upload-time = "2024-12-10T15:47:20.143Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c2/0d/ce3d8c9552cb27907ebd57453066e2ad7e82e391f311430e0545ddfa6909/lakefs_client-1.44.0-py3-none-any.whl", hash = "sha256:aa763598c617a375f062770e45b899bd7cb62c42ac0cbb261c3c1f936b433d51", size = 378373, upload-time = "2024-12-10T15:47:18.542Z" },
 ]
 
 [[package]]
