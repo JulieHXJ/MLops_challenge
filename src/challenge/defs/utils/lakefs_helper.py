@@ -5,6 +5,7 @@
 
 import os
 
+import lakefs
 from lakefs.client import Client
 from dotenv import find_dotenv, load_dotenv
 from lakefs_spec import LakeFSFileSystem
@@ -46,7 +47,7 @@ def commit_lakefs_branch(message: str, metadata: dict | None = None) -> str | No
 
     try:
         commit = (
-            lakefs_module.Repository(config["repo"], client=client)
+            lakefs.Repository(config["repo"], client=client)
             .branch(config["branch"])
             .commit(message, metadata=metadata or {})
         )
