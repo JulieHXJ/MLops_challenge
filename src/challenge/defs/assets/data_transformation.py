@@ -10,7 +10,7 @@ from challenge.defs.utils.curve_feature_engineering import CurveFeatureExtractor
 
 extractor = CurveFeatureExtractor()
 
-@dg.asset(group_name="data", io_manager_key="io_manager")
+@dg.asset(group_name="data", io_manager_key="lakefs_io_manager")
 def split_range_data(
     context: dg.AssetExecutionContext, filtered_data: pd.DataFrame
 ) -> pd.DataFrame:

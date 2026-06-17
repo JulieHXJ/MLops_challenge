@@ -21,7 +21,7 @@ def get_lakefs_config() -> dict:
         "access_key_id": os.getenv("LAKEFS_ACCESS_KEY_ID"),
         "secret_access_key": os.getenv("LAKEFS_SECRET_ACCESS_KEY"),
         "repo": os.getenv("LAKEFS_REPO"),
-        "branch": os.getenv("LAKEFS_BRANCH"),
+        "branch": os.getenv("LAKEFS_BRANCH"), # TODO
     }
 
     missing = [key for key, value in config.items() if not value]
@@ -48,7 +48,7 @@ def commit_lakefs_branch(message: str, metadata: dict | None = None) -> str | No
     try:
         commit = (
             lakefs.Repository(config["repo"], client=client)
-            .branch(config["branch"])
+            .branch(config["branch"]) #TODO
             .commit(message, metadata=metadata or {})
         )
 
