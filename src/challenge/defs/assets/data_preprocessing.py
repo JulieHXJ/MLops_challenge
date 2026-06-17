@@ -46,7 +46,7 @@ def ingested_data(context: dg.AssetExecutionContext) -> pd.DataFrame:
     return data
 
 
-@dg.asset(group_name="data", io_manager_key="io_manager")
+@dg.asset(group_name="data", io_manager_key="lakefs_io_manager")
 def filtered_data(
     context: dg.AssetExecutionContext, ingested_data: pd.DataFrame
 ) -> pd.DataFrame:
