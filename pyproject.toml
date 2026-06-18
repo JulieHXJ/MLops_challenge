@@ -16,6 +16,7 @@ dependencies = [
     "lakefs",
     "lakefs-spec",
     "lakefs-client>=1.44.0",
+    "seaborn>=0.13.2",
 ]
 
 [dependency-groups]
