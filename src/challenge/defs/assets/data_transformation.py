@@ -3,25 +3,19 @@
 import dagster as dg
 import pandas as pd
 
-from challenge.defs.utils.config import RANGE_COLUMNS
 from challenge.defs.utils.metadata_helper import metadata_extractor
+from challenge.defs.utils.data_preprocessing_helper import split_range_columns
 from challenge.defs.utils.curve_feature_engineering import CurveFeatureExtractor
-
 
 extractor = CurveFeatureExtractor()
 
-@dg.asset(group_name="data", io_manager_key="lakefs_io_manager")
-def split_range_data(
+@dg.asset(group_name="data", io_manager_key="io_manager")
+def splited_range_data(
     context: dg.AssetExecutionContext, filtered_data: pd.DataFrame
 ) -> pd.DataFrame:
     """Split the range data in separate columns and convert to numeric."""
-    data = filtered_data.copy()
-    for col in RANGE_COLUMNS:
-        data[[f"{col}_low", f"{col}_high"]] = (
-            data[col].str.split("-", expand=True).astype(float)
-        )
+    data = split_range_columns(filtered_data)
 
-    data.drop(columns=RANGE_COLUMNS, inplace=True)
     context.add_output_metadata(
         metadata={
             **metadata_extractor(data),
@@ -34,13 +28,14 @@ def split_range_data(
 
 
 @dg.asset(group_name="data", io_manager_key="io_manager")
-def add_graph_features(
-    context: dg.AssetExecutionContext, split_range_data: pd.DataFrame
+def added_graph_features(
+    context: dg.AssetExecutionContext, splited_range_data: pd.DataFrame
 ) -> pd.DataFrame:
     """Add graph features."""
-    df = split_range_data.copy()
+    df = splited_range_data.copy()
 
     df_features = extractor.transform(df)
+    df_features = df_features.drop(columns=["f017", "f090"], errors="ignore").copy()
 
     context.add_output_metadata(
         metadata={
