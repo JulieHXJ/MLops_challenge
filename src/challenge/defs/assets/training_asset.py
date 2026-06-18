@@ -73,7 +73,7 @@ def train_and_score_all_models(
     metadata = {
         **best,
         "all_model_scores": dg.MetadataValue.json(all_scores),
-        "features": FEATURES,
+        "features": features,
         "targets": TARGETS,
         "deleted_cols": DELETED_COLS,
     }
