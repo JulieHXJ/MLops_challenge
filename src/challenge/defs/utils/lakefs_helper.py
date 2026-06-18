@@ -6,9 +6,8 @@
 import os
 
 import lakefs
-from lakefs.client import Client
 from dotenv import find_dotenv, load_dotenv
-from lakefs_spec import LakeFSFileSystem
+from lakefs.client import Client
 from lakefs.exceptions import BadRequestException
 
 
@@ -21,7 +20,7 @@ def get_lakefs_config() -> dict:
         "access_key_id": os.getenv("LAKEFS_ACCESS_KEY_ID"),
         "secret_access_key": os.getenv("LAKEFS_SECRET_ACCESS_KEY"),
         "repo": os.getenv("LAKEFS_REPO"),
-        "branch": os.getenv("LAKEFS_BRANCH"), # TODO
+        "branch": os.getenv("LAKEFS_BRANCH"),  # TODO
     }
 
     missing = [key for key, value in config.items() if not value]
@@ -32,7 +31,9 @@ def get_lakefs_config() -> dict:
     return config
 
 
-def commit_lakefs_branch(message: str, metadata: dict | None = None) -> str | None:
+def commit_lakefs_branch(
+    message: str, metadata: dict | None = None
+) -> str | None:
     """Commit current changes on the configured lakeFS branch.
 
     Returns the commit ID.
@@ -48,7 +49,7 @@ def commit_lakefs_branch(message: str, metadata: dict | None = None) -> str | No
     try:
         commit = (
             lakefs.Repository(config["repo"], client=client)
-            .branch(config["branch"]) #TODO
+            .branch(config["branch"])  # TODO
             .commit(message, metadata=metadata or {})
         )
 
@@ -58,4 +59,3 @@ def commit_lakefs_branch(message: str, metadata: dict | None = None) -> str | No
         if "no changes" in str(error).lower():
             return None
         raise
-

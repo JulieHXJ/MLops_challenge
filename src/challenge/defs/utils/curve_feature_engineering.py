@@ -1,3 +1,5 @@
+"""Curve feature engineering module."""
+
 import numpy as np
 import pandas as pd
 
@@ -6,15 +8,12 @@ class CurveFeatureExtractor:
     """Feature extractor for f017 and f090 curve columns."""
 
     def __init__(self):
+        """Initialize curve feature extractor."""
         pass
 
     @staticmethod
     def parse_curve(s):
-        """
-        Converts string curve:
-        'x1,y1;x2,y2;...'
-        into numpy arrays x, y
-        """
+        """Convert string curve: 'x1,y1;x2,y2;...' into numpy arrays x, y."""
         pts = [p.split(",") for p in str(s).split(";")]
         x = np.array([float(p[0]) for p in pts])
         y = np.array([float(p[1]) for p in pts])
@@ -22,10 +21,7 @@ class CurveFeatureExtractor:
 
     @staticmethod
     def compute_common_features(x, y):
-        """
-        Features valid for ANY curve
-        """
-
+        """Features valid for ANY curve."""
         mean_y = np.mean(y)
         std_y = np.std(y)
         max_y = np.max(y)
@@ -33,10 +29,7 @@ class CurveFeatureExtractor:
 
         auc = np.trapezoid(y, x)
 
-        slope = (
-            np.polyfit(x, y, 1)[0]
-            if len(x) > 1 else np.nan
-        )
+        slope = np.polyfit(x, y, 1)[0] if len(x) > 1 else np.nan
 
         return {
             "mean_y": mean_y,
@@ -44,15 +37,14 @@ class CurveFeatureExtractor:
             "max_y": max_y,
             "min_y": min_y,
             "auc": auc,
-            "slope": slope
+            "slope": slope,
         }
 
     def compute_f090_features(self, x, y):
-        """
-        Smooth monotonic curve family
-        Focus: trend + knee location
-        """
+        """Smooth monotonic curve family.
 
+        Focus: trend + knee location.
+        """
         feats = self.compute_common_features(x, y)
 
         # --- knee location (approx via curvature) ---
@@ -64,29 +56,28 @@ class CurveFeatureExtractor:
         else:
             knee_location = np.nan
 
-        feats.update({
-            "knee_location": knee_location
-        })
+        feats.update({"knee_location": knee_location})
 
         return feats
 
     def compute_f017_features(self, x, y):
-        """
-        Highly non-linear, multi-regime curves
-        Focus: variability + peaks + amplitude shifts
-        """
+        """Highly non-linear, multi-regime curves.
 
+        Focus: variability + peaks + amplitude shifts.
+        """
         feats = self.compute_common_features(x, y)
 
         peak_idx = np.argmax(y)
         peak_x = x[peak_idx]
 
-        feats.update({
-            "peak_x": peak_x,
-            "max_y": np.max(y),
-            "min_y": np.min(y),
-            "std_y": np.std(y)
-        })
+        feats.update(
+            {
+                "peak_x": peak_x,
+                "max_y": np.max(y),
+                "min_y": np.min(y),
+                "std_y": np.std(y),
+            }
+        )
 
         return feats
 
@@ -94,15 +85,11 @@ class CurveFeatureExtractor:
     # MAIN PIPELINE
     # ----------------------------
     def transform(self, df):
-        """
-        Adds all curve features to dataframe
-        """
-
+        """Add all curve features to dataframe."""
         f017_features = []
         f090_features = []
 
         for _, row in df.iterrows():
-
             x17, y17 = self.parse_curve(row["f017"])
             x90, y90 = self.parse_curve(row["f090"])
 

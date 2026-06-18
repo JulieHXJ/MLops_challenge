@@ -5,6 +5,7 @@ import os
 import dagster as dg
 import pandas as pd
 from dotenv import load_dotenv
+
 from challenge.defs.resources.data_loader import read_and_consolidate_data
 from challenge.defs.utils.config import (
     MANDATORY_FILTERS,
@@ -59,7 +60,9 @@ def filtered_data(
 
     f012 is added as a configurable flag。
     """
-    data = ingested_data.drop(columns=["f052", "f088", "f005"], errors="ignore").copy()
+    data = ingested_data.drop(
+        columns=["f052", "f088", "f005"], errors="ignore"
+    ).copy()
 
     cond_f023 = pd.to_numeric(data["f023"], errors="coerce").eq(
         MANDATORY_FILTERS["f023"]
@@ -93,8 +96,10 @@ def filtered_data(
     )
 
     filtered = (
-        data[data["mandatory_filter"]].drop(columns=["mandatory_filter", "f023", "f041"]).copy()
-    )  
+        data[data["mandatory_filter"]]
+        .drop(columns=["mandatory_filter", "f023", "f041"])
+        .copy()
+    )
 
     # drop rows having null values in f017 and f067
     df_filtered = filtered.dropna(subset=["f017", "f090", "f067"]).copy()

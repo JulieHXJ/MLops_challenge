@@ -1,5 +1,5 @@
 """Initialization file for lakefs module."""
 
-from .lakefs_wrapper import fs_cli
+from .lakefs_wrapper import fs_cli as fs_cli
 
-_all__ = ["fs_cli"]
+__all__ = ["fs_cli"]
