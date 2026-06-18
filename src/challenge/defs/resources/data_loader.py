@@ -17,7 +17,7 @@ def read_single_material_file(file_path: str) -> pd.DataFrame:
     data = data.reset_index(drop=True)
 
     # source file name
-    # data["source_file"] = os.path.basename(file_path)
+    data["source_file"] = os.path.basename(file_path)
 
     return data
 

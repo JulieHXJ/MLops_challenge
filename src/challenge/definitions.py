@@ -19,6 +19,6 @@ def defs() -> Definitions:
         assets=asset_defs,
         resources={
             "io_manager": CsvIOManager(base_dir="data/processed"),
-            "lakefs_io_manager": LakeFSCSVIOManager(base_path="data/processed"),
+            "lakefs_io_manager": LakeFSCSVIOManager(base_path="processed"),
         },
     )

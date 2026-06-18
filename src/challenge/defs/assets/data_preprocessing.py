@@ -46,7 +46,7 @@ def ingested_data(context: dg.AssetExecutionContext) -> pd.DataFrame:
     return data
 
 
-@dg.asset(group_name="data", io_manager_key="io_manager")
+@dg.asset(group_name="data", io_manager_key="lakefs_io_manager")
 def filtered_data(
     context: dg.AssetExecutionContext, ingested_data: pd.DataFrame
 ) -> pd.DataFrame:
@@ -59,7 +59,7 @@ def filtered_data(
 
     f012 is added as a configurable flag。
     """
-    data = ingested_data.drop(columns=["f052", "f088"], errors="ignore").copy()
+    data = ingested_data.drop(columns=["f052", "f088", "f005"], errors="ignore").copy()
 
     cond_f023 = pd.to_numeric(data["f023"], errors="coerce").eq(
         MANDATORY_FILTERS["f023"]

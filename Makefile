@@ -79,5 +79,4 @@ clean:
 	rm -rf __pycache__
 	rm -rf src/**/__pycache__
 	rm -rf tests/**/__pycache__
-	rm -f data/raw/ingested_data.csv
-	rm -f data/processed/filtered_data.csv
+	rm -f data/processed/*
