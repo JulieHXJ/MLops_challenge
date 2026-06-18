@@ -5,6 +5,7 @@ import os
 import dagster as dg
 import pandas as pd
 from dotenv import load_dotenv
+
 from challenge.defs.resources.data_loader import read_and_consolidate_data
 from challenge.defs.utils.config import (
     MANDATORY_FILTERS,
