@@ -4,11 +4,11 @@ import dagster as dg
 import pandas as pd
 
 from challenge.defs.utils.config import RANGE_COLUMNS
-from challenge.defs.utils.metadata_helper import metadata_extractor
 from challenge.defs.utils.curve_feature_engineering import CurveFeatureExtractor
-
+from challenge.defs.utils.metadata_helper import metadata_extractor
 
 extractor = CurveFeatureExtractor()
+
 
 @dg.asset(group_name="data", io_manager_key="lakefs_io_manager")
 def split_range_data(

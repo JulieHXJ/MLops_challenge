@@ -11,9 +11,7 @@ class CsvIOManager(IOManager):
 
     def __init__(self, base_dir: str | None = None):
         """IOManager that Handle IO."""
-        self.base_dir = base_dir or os.getenv(
-            "PROCESSED_DATA_DIR", "processed"
-        )
+        self.base_dir = base_dir or os.getenv("PROCESSED_DATA_DIR", "processed")
 
     def handle_output(self, context, obj):
         """Save the output DataFrame to a CSV file named after the asset."""
