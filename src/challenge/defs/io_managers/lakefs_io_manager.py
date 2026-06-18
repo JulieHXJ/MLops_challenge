@@ -124,6 +124,13 @@ class LakeFSCSVIOManager(dg.IOManager):
                 branch=branch,
             )
             committed = commit_id is not None
+            
+            # If we just committed the model, log this new commit ID back to the MLflow run!
+            if committed and mlflow_run_id:
+                import mlflow
+                # Resume the specific MLflow run to add the model's exact commit hash
+                with mlflow.start_run(run_id=mlflow_run_id):
+                    mlflow.set_tag("lakefs_model_commit_hash", commit_id)
 
         except BadRequestException as error:
             if "no changes" not in str(error).lower():
