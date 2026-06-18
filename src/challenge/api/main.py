@@ -1,19 +1,37 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 import pandas as pd
 
+from contextlib import asynccontextmanager
+from typing import Dict, Any
+
 from challenge.api.schemas import MaterialInput, PredictionResponse
-from challenge.api.model_loader import load_model_artifacts
+from challenge.api.model_loader import load_champion_models
 from challenge.defs.utils.data_preprocessing_helper import build_feature_matrix
+
+
+models = {}
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    global models
+    models = load_champion_models()
+    yield
+    models.clear()
+
+
 
 
 app = FastAPI(title="Injection Molding PVT Parameter Prediction API")
 
-models, feature_columns, target_columns, target_metrics = load_model_artifacts()
-
 
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    return {
+        "status": "ok",
+        "loaded_targets": list(models.keys()),
+        "num_models": len(models),
+    }
 
 
 @app.get("/model-info")

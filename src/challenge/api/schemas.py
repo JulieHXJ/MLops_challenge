@@ -31,9 +31,14 @@ class MaterialInput(BaseModel):
     f093: float
 
 
-class PredictionResponse(BaseModel):
-    predictions: Dict[str, float]
+class TargetModelInfo(BaseModel):
     model_name: str
     model_version: str
+    model_alias: str = "champion"
+
+
+class PredictionResponse(BaseModel):
+    predictions: Dict[str, float]
+    models: Dict[str, TargetModelInfo]
     target_metrics: Optional[Dict[str, Dict[str, float]]] = None
     pvt_curve: Optional[List[Dict[str, float]]] = None

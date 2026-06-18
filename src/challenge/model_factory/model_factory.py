@@ -20,8 +20,8 @@ class ModelFactory:
         "linear": LinearRegression,
         "random_forest": RandomForestRegressor,
         "xgboost": XGBRegressor,
-        # "ridge": Ridge,
-        # "extra_trees": ExtraTreesRegressor,
+        "ridge": Ridge,
+        "extra_trees": ExtraTreesRegressor,
         # "knn": KNeighborsRegressor,
     }
 

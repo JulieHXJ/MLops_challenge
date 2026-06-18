@@ -1,32 +1,36 @@
-import joblib
-import json
-from pathlib import Path
-from challenge.defs.utils.config import TARGETS
+import os
+from typing import Dict
 
+import mlflow
+import mlflow.pyfunc
+from challenge.defs.utils.config import TARGETS, REGISTERED_MODEL_PREFIX
 
-# load 10 model from mlflow, one for each target
+def build_model_uri(target: str, alias: str = "champion") -> str:
+    model_name = f"{REGISTERED_MODEL_PREFIX}_{target}"
+    return f"models:/{model_name}@{alias}"
 
+def load_champion_models(
+    targets: list[str] = TARGETS,
+    alias: str = "champion",
+) -> Dict[str, mlflow.pyfunc.PyFuncModel]:
+    tracking_uri = os.getenv("MLFLOW_TRACKING_URI")
 
-MODEL_DIR = Path("models")
-
-def load_api_artifacts():
-    with open(MODEL_DIR / "feature_columns_by_target.json") as f:
-        feature_columns_by_target = json.load(f)
-
-    with open(MODEL_DIR / "metrics_by_target.json") as f:
-        metrics_by_target = json.load(f)
-
-    with open(MODEL_DIR / "model_registry.json") as f:
-        model_registry = json.load(f)
+    if tracking_uri:
+        mlflow.set_tracking_uri(tracking_uri)
 
     models = {}
 
-    for target in feature_columns_by_target:
-        models[target] = mlflow.pyfunc.load_model(
-            str(MODEL_DIR / f"{target}_model")
-        )
+    for target in targets:
+        model_uri = build_model_uri(target, alias=alias)
 
-    return models, feature_columns_by_target, metrics_by_target, model_registry
+        try:
+            models[target] = mlflow.pyfunc.load_model(model_uri)
+        except Exception as exc:
+            raise RuntimeError(
+                f"Failed to load model for target={target} from {model_uri}. "
+            ) from exc
+
+    return models
 
 
 

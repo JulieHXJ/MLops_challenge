@@ -66,7 +66,7 @@ RANDOM_STATE = 42
 TEST_SIZE = 0.2
 
 
-REGISTERED_MODEL_NAME = "InjectionMoldingMultiTargetModel"
+REGISTERED_MODEL_PREFIX = "InjectionMolding"
 
 # RMSE is lower-better. Register only if rmse <= this threshold.
 MAX_RMSE_TO_REGISTER = 100.0
