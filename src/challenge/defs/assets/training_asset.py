@@ -7,7 +7,7 @@ import dagster as dg
 import mlflow
 import pandas as pd
 
-from challenge.defs.utils.config import experiment, experiment_partitions
+from challenge.defs.utils import experiment, experiment_partitions
 from challenge.model_factory.model_factory import ModelFactory
 from challenge.model_factory.trainer import Trainer
 
@@ -25,6 +25,7 @@ def train_and_score_model(
     """Train and evaluate the specific model defined in the experiment config."""
     mlflow.set_tracking_uri(os.environ["MLFLOW_TRACKING_URI"])
     mlflow.set_experiment("Model Training and Evaluation")
+    mlflow.autolog()
 
     # Get the active experiment from the partition key!
     experiment_name = context.partition_key

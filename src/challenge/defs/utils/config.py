@@ -142,7 +142,3 @@ experiment = {
         }
     }
 }
-
-import dagster as dg
-
-experiment_partitions = dg.StaticPartitionsDefinition(list(experiment.keys()))

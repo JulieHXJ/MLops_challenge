@@ -4,7 +4,7 @@ import dagster as dg
 import pandas as pd
 from sklearn.model_selection import train_test_split
 
-from challenge.defs.utils.config import experiment_partitions
+from challenge.defs.utils import experiment_partitions
 from challenge.defs.utils.metadata_helper import metadata_extractor
 
 
