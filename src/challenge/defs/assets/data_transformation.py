@@ -33,7 +33,7 @@ def split_range_data(
     return data
 
 
-@dg.asset(group_name="data", io_manager_key="io_manager")
+@dg.asset(group_name="data", io_manager_key="lakefs_io_manager")
 def add_graph_features(
     context: dg.AssetExecutionContext, split_range_data: pd.DataFrame
 ) -> pd.DataFrame:

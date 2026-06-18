@@ -12,6 +12,7 @@ from challenge.defs.utils.config import (
     QUALITY_FLAG_FILTERS,
     SEQUENCE_PAIR_COUNT_FILTERS,
 )
+from challenge.defs.utils.filltering_helper import filter_material_data
 from challenge.defs.utils.metadata_helper import metadata_extractor
 
 load_dotenv()
@@ -59,63 +60,19 @@ def filtered_data(
     - f090 contains more than 5 pairs
 
     f012 is added as a configurable flag。
+
+    Drop columns having 35% + null values (f014, f059)
+    Drop rows with null values for f017 and f069
+
+    Drop duplicate rows!!
     """
-    data = ingested_data.drop(
-        columns=["f052", "f088", "f005"], errors="ignore"
-    ).copy()
-
-    cond_f023 = pd.to_numeric(data["f023"], errors="coerce").eq(
-        MANDATORY_FILTERS["f023"]
+    filtered_df, metadata = filter_material_data(
+        ingested_data,
+        mandatory_filters=MANDATORY_FILTERS,
+        quality_flag_filters=QUALITY_FLAG_FILTERS,
+        sequence_pair_count_filters=SEQUENCE_PAIR_COUNT_FILTERS,
     )
 
-    cond_f041 = pd.to_numeric(data["f041"], errors="coerce").eq(
-        MANDATORY_FILTERS["f041"]
-    )
+    context.add_output_metadata(metadata)
 
-    f090_config = SEQUENCE_PAIR_COUNT_FILTERS["f090"]
-
-    cond_f090 = (
-        data["f090"]
-        .fillna("")
-        .astype(str)
-        .str.strip()
-        .apply(
-            lambda value: (
-                0 if value == "" else len(value.split(f090_config["separator"]))
-            )
-        )
-        .gt(f090_config["min_pairs"])
-    )
-
-    data["mandatory_filter"] = cond_f023 & cond_f041 & cond_f090
-
-    flag_f012_value = QUALITY_FLAG_FILTERS["f012"]
-
-    data["flag_f012"] = pd.to_numeric(data["f012"], errors="coerce").eq(
-        flag_f012_value
-    )
-
-    filtered = (
-        data[data["mandatory_filter"]]
-        .drop(columns=["mandatory_filter", "f023", "f041"])
-        .copy()
-    )
-
-    # drop rows having null values in f017 and f067
-    df_filtered = filtered.dropna(subset=["f017", "f090", "f067"]).copy()
-
-    context.add_output_metadata(
-        metadata={
-            **metadata_extractor(df_filtered),
-            "f012_flag_value": flag_f012_value,
-            "f023_zero_count": int(cond_f023.sum()),
-            "f041_zero_count": int(cond_f041.sum()),
-            "f090_more_than_5_pairs_count": int(cond_f090.sum()),
-            "passes_mandatory_filter_count": int(
-                data["mandatory_filter"].sum()
-            ),
-            "f012_flag_count_after_filter": int(df_filtered["flag_f012"].sum()),
-        }
-    )
-
-    return df_filtered
+    return filtered_df

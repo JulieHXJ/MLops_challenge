@@ -1,0 +1,136 @@
+import pandas as pd
+
+from challenge.defs.utils.metadata_helper import metadata_extractor
+
+
+def filter_material_data(
+    df: pd.DataFrame,
+    mandatory_filters: dict,
+    quality_flag_filters: dict,
+    sequence_pair_count_filters: dict,
+) -> tuple[pd.DataFrame, dict]:
+    """Apply mandatory filters and add a configurable f012 flag.
+
+        filter:
+        - f023 == 0
+        - f041 == 0
+        - f090 contains more than 5 pairs
+
+        f012 is added as a configurable flag。
+
+        Drop columns having 35% + null values (f014, f059)
+        Drop rows with null values for f017 and f069
+
+        Drop duplicate rows!!
+        """
+
+    data = df.drop(
+        columns=["f052", "f088", "f005"],
+        errors="ignore",
+    ).copy()
+
+    # --------------------------------------------------
+    # Mandatory filters
+    # --------------------------------------------------
+
+    cond_f023 = pd.to_numeric(
+        data["f023"],
+        errors="coerce",
+    ).eq(mandatory_filters["f023"])
+
+    cond_f041 = pd.to_numeric(
+        data["f041"],
+        errors="coerce",
+    ).eq(mandatory_filters["f041"])
+
+    f090_cfg = sequence_pair_count_filters["f090"]
+
+    cond_f090 = (
+        data["f090"]
+        .fillna("")
+        .astype(str)
+        .str.strip()
+        .str.count(f090_cfg["separator"])
+        .add(1)
+        .where(lambda s: s > 0, 0)
+        .gt(f090_cfg["min_pairs"])
+    )
+
+    mandatory_filter = cond_f023 & cond_f041 & cond_f090
+
+    # --------------------------------------------------
+    # Quality flag
+    # --------------------------------------------------
+
+    data["flag_f012"] = pd.to_numeric(
+        data["f012"],
+        errors="coerce",
+    ).eq(quality_flag_filters["f012"])
+
+    # --------------------------------------------------
+    # Apply filters
+    # --------------------------------------------------
+
+    filtered = (
+        data.loc[mandatory_filter]
+        .drop(
+            columns=[
+                "f023",
+                "f041",
+                "f014",
+                "f059",
+            ],
+            errors="ignore",
+        )
+        .copy()
+    )
+
+    # --------------------------------------------------
+    # Required fields
+    # --------------------------------------------------
+
+    filtered = filtered.dropna(
+        subset=["f017", "f067"]
+    ).copy()
+
+    # --------------------------------------------------
+    # Delete duplicate
+    # Ignore source_file during comparison
+    # Keep first occurrence
+    # --------------------------------------------------
+
+    dup_subset = [
+        col
+        for col in filtered.columns
+        if col != "source_file"
+    ]
+
+    before_dedup = len(filtered)
+
+    filtered = (
+        filtered
+        .drop_duplicates(
+            subset=dup_subset,
+            keep="first",
+        )
+        .reset_index(drop=True)
+    )
+
+    duplicates_removed = before_dedup - len(filtered)
+
+    # --------------------------------------------------
+    # Metadata
+    # --------------------------------------------------
+
+    metadata = {
+        **metadata_extractor(filtered),
+        "f012_flag_value": quality_flag_filters["f012"],
+        "f023_zero_count": int(cond_f023.sum()),
+        "f041_zero_count": int(cond_f041.sum()),
+        "f090_more_than_5_pairs_count": int(cond_f090.sum()),
+        "passes_mandatory_filter_count": int(mandatory_filter.sum()),
+        "f012_flag_count_after_filter": int(filtered["flag_f012"].sum()),
+        "duplicate_rows_removed": duplicates_removed,
+    }
+
+    return filtered, metadata
