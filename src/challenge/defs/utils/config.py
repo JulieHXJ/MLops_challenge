@@ -95,6 +95,7 @@ params: dict = {
         "max_depth": None,
         "random_state": 42,
         "n_jobs": -1,
+        "scaler_name": "standard",  # You can change this to "minmax" or None
     },
     "xgboost": {
         "n_estimators": 300,
@@ -103,6 +104,9 @@ params: dict = {
         "subsample": 0.8,
         "colsample_bytree": 0.8,
         "random_state": 42,
+        "scaler_name": "standard",
     },
-    "linear_regression": {},
+    "linear_regression": {
+        "scaler_name": "standard",
+    },
 }
