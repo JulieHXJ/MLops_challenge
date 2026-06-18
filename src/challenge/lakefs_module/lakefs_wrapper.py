@@ -21,11 +21,11 @@ class LakeFSWrapper:
 
         if not all([self.host, self.access_key, self.secret_key]):
             raise ValueError("LakeFS credentials not fully configured.")
-        configuration = lakefs_client.Configuration()
-        configuration.host = self.host
-        configuration.username = self.access_key
-        configuration.password = self.secret_key
-        self.client = LakeFSClient(configuration)
+        self.configuration = lakefs_client.Configuration()
+        self.configuration.host = self.host
+        self.configuration.username = self.access_key
+        self.configuration.password = self.secret_key
+        self.client = LakeFSClient(self.configuration)
 
     def list_files(self, repo, branch, prefix=""):
         """List all files in the given branch."""

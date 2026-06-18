@@ -35,33 +35,52 @@ class LakeFSCSVIOManager(dg.IOManager):
         )
 
     def _get_branch(self, context: Any) -> str:
-        """Resolve the branch from partition, metadata, or fallback to default."""
-        config = get_lakefs_config()
-        
-        # Handle InputContext (Loading data)
-        if isinstance(context, dg.InputContext):
-            # If the upstream asset has its own partition, use it
-            if getattr(context, "has_asset_partitions", False) and context.has_asset_partitions:
-                return context.asset_partition_key
-            # Otherwise, it's an unpartitioned upstream asset. It should come from the default branch.
-            return config["branch"]
+        """Resolve the branch from partition, metadata,.
 
-        # Handle OutputContext (Saving data)
-        if getattr(context, "has_partition_key", False) and context.has_partition_key:
+        or fallback to default.
+        """
+        config = get_lakefs_config()
+
+        # Check partitions first
+        if (
+            getattr(context, "has_asset_partitions", False)
+            and context.has_asset_partitions
+        ):
+            return context.asset_partition_key
+        if (
+            getattr(context, "has_partition_key", False)
+            and context.has_partition_key
+        ):
             return context.partition_key
-        
-        if hasattr(context, "metadata") and context.metadata and "lakefs_branch" in context.metadata:
+
+        # Check metadata
+        if (
+            hasattr(context, "metadata")
+            and context.metadata
+            and "lakefs_branch" in context.metadata
+        ):
             return context.metadata["lakefs_branch"]
-            
+
+        if (
+            context.definition_metadata
+            and "lakefs_branch" in context.definition_metadata
+        ):
+            return context.definition_metadata["lakefs_branch"]
+
         return config["branch"]
 
-    def _get_lakefs_uri(self, context: Any, ext: str = "csv") -> str:
+    def _get_lakefs_uri(
+        self, context: Any, ext: str = "csv", key: str | None = None
+    ) -> str:
         """Get LakeFS URI."""
         config = get_lakefs_config()
         branch = self._get_branch(context)
 
         asset_path = "/".join(context.asset_key.path)
-        object_path = f"{self.base_path}/{asset_path}.{ext}"
+        if key:
+            object_path = f"{self.base_path}/{asset_path}/{key}.{ext}"
+        else:
+            object_path = f"{self.base_path}/{asset_path}.{ext}"
 
         return f"lakefs://{config['repo']}/{branch}/{object_path}"
 
@@ -72,79 +91,120 @@ class LakeFSCSVIOManager(dg.IOManager):
     ) -> None:
         """Write an output to lakeFS and commit the branch."""
         branch = self._get_branch(context)
-        
+
         # If writing to a non-default branch, ensure it exists!
         default_branch = get_lakefs_config()["branch"]
         if branch != default_branch:
             from challenge.defs.utils.lakefs_helper import ensure_lakefs_branch
+
             ensure_lakefs_branch(branch, source_branch=default_branch)
 
         is_df = isinstance(obj, pd.DataFrame)
-        ext = "csv" if is_df else "joblib"
+        is_dict = isinstance(obj, dict)
         
-        lakefs_uri = self._get_lakefs_uri(context, ext=ext)
+        mlflow_run_id = None
+        if is_dict and "_mlflow_run_id" in obj:
+            mlflow_run_id = obj.pop("_mlflow_run_id")
+            
+        obj_type = (
+            "dict"
+            if is_dict
+            else ("DataFrame" if is_df else type(obj).__name__)
+        )
+
         fs = self._get_fs()
 
-        with fs.open(lakefs_uri, "wb") as file:
-            if is_df:
-                obj.to_csv(file, index=False)
-            else:
-                import joblib
-                joblib.dump(obj, file)
+        def _write_obj(item: Any, uri: str):
+            is_item_df = isinstance(item, (pd.DataFrame, pd.Series))
+            with fs.open(uri, "wb") as f:
+                if is_item_df:
+                    item.to_csv(f, index=False)
+                else:
+                    import joblib
+
+                    joblib.dump(item, f)
+
+        if is_dict:
+            for k, v in obj.items():
+                ext = (
+                    "csv"
+                    if isinstance(v, (pd.DataFrame, pd.Series))
+                    else "joblib"
+                )
+                uri = self._get_lakefs_uri(context, ext=ext, key=k)
+                _write_obj(v, uri)
+            lakefs_uri = self._get_lakefs_uri(context, ext="")[:-1]
+        else:
+            ext = "csv" if is_df else "joblib"
+            lakefs_uri = self._get_lakefs_uri(context, ext=ext)
+            _write_obj(obj, lakefs_uri)
 
         commit_id = None
         committed = False
 
         try:
             import subprocess
+
             try:
-                git_commit = subprocess.check_output(['git', 'rev-parse', 'HEAD']).decode('utf-8').strip()
+                git_commit = (
+                    subprocess.check_output(["git", "rev-parse", "HEAD"])
+                    .decode("utf-8")
+                    .strip()
+                )
             except Exception:
                 git_commit = "unknown"
 
-            mlflow_run_id = getattr(obj, "_mlflow_run_id", None)
-
             commit_metadata = {
                 "asset": context.asset_key.to_user_string(),
-                "type": "DataFrame" if is_df else type(obj).__name__,
+                "type": obj_type,
                 "lakefs_uri": lakefs_uri,
                 "git_commit_hash": git_commit,
                 "dagster_run_id": context.run_id,
             }
+
+            metadata = {
+                "lakefs_uri": dg.MetadataValue.text(lakefs_uri),
+                "type": obj_type,
+                "lakefs_branch": dg.MetadataValue.text(branch),
+            }
+
             if mlflow_run_id:
-                commit_metadata["mlflow_run_id"] = mlflow_run_id
+                commit_metadata["mlflow_run_id"] = str(mlflow_run_id)
 
             if is_df:
                 commit_metadata["rows"] = str(len(obj))
                 commit_metadata["columns"] = str(len(obj.columns))
-                
+                metadata["rows"] = len(obj)
+                metadata["columns"] = len(obj.columns)
+
             commit_id = commit_lakefs_branch(
                 message=f"Update asset {context.asset_key.to_user_string()}",
                 metadata=commit_metadata,
                 branch=branch,
             )
             committed = commit_id is not None
+            metadata["committed"] = committed
             
-            # If we just committed the model, log this new commit ID back to the MLflow run!
-            if committed and mlflow_run_id:
+            # If no new commit was created (no changes), get the current HEAD commit instead
+            log_commit_id = commit_id
+            if not log_commit_id:
+                from challenge.defs.utils.lakefs_helper import get_lakefs_branch_head
+                log_commit_id = get_lakefs_branch_head(branch)
+
+            # log this commit ID back to the MLflow run!
+            if log_commit_id and mlflow_run_id:
                 import mlflow
-                # Resume the specific MLflow run to add the model's exact commit hash
-                with mlflow.start_run(run_id=mlflow_run_id):
-                    mlflow.set_tag("lakefs_model_commit_hash", commit_id)
+
+                asset_name = context.asset_key.path[-1]
+                tag_name = "lakefs_model_commit_hash" if "model" in asset_name else "lakefs_data_commit_hash"
+
+                # Resume the specific MLflow run - log commit hash
+                with mlflow.start_run(run_id=str(mlflow_run_id)):
+                    mlflow.set_tag(tag_name, log_commit_id)
 
         except BadRequestException as error:
             if "no changes" not in str(error).lower():
                 raise
-
-        metadata = {
-            "lakefs_uri": dg.MetadataValue.text(lakefs_uri),
-            "type": "DataFrame" if is_df else type(obj).__name__,
-            "committed": committed,
-            "lakefs_branch": dg.MetadataValue.text(branch),
-        }
-        if is_df:
-            metadata["rows"] = len(obj)
-            metadata["columns"] = len(obj.columns)
 
         if commit_id is not None:
             metadata["commit_id"] = dg.MetadataValue.text(commit_id)
@@ -159,17 +219,57 @@ class LakeFSCSVIOManager(dg.IOManager):
         """Load an input from lakeFS."""
         # Try CSV first, if it fails, try joblib
         fs = self._get_fs()
-        
+
+        dir_uri = self._get_lakefs_uri(context, ext="")[:-1]
+
+        def _read_obj(uri: str, extension: str) -> Any:
+            with fs.open(uri, "rb") as f:
+                if extension == "csv":
+                    return pd.read_csv(f)
+                else:
+                    import joblib
+
+                    return joblib.load(f)
+
+        try:
+            files = fs.ls(dir_uri)
+            if files:
+                result = {}
+                config = get_lakefs_config()
+                branch = self._get_branch(context)
+                for file_info in files:
+                    file_path = (
+                        file_info["name"]
+                        if isinstance(file_info, dict)
+                        else file_info
+                    )
+                    filename = file_path.split("/")[-1]
+                    if "." not in filename:
+                        continue
+                    k, ext = filename.rsplit(".", 1)
+
+                    if file_path.startswith("lakefs://"):
+                        full_uri = file_path
+                    elif file_path.startswith(f"{config['repo']}/"):
+                        full_uri = f"lakefs://{file_path}"
+                    else:
+                        clean_path = file_path.lstrip("/")
+                        full_uri = (
+                            f"lakefs://{config['repo']}/{branch}/{clean_path}"
+                        )
+
+                    result[k] = _read_obj(full_uri, ext)
+                if result:
+                    return result
+        except Exception:
+            pass
+
         csv_uri = self._get_lakefs_uri(context, ext="csv")
         if fs.exists(csv_uri):
-            with fs.open(csv_uri, "rb") as file:
-                return pd.read_csv(file)
-                
+            return _read_obj(csv_uri, "csv")
+
         joblib_uri = self._get_lakefs_uri(context, ext="joblib")
         if fs.exists(joblib_uri):
-            with fs.open(joblib_uri, "rb") as file:
-                import joblib
-                return joblib.load(file)
-                
-        raise FileNotFoundError(f"Could not find .csv or .joblib for {context.asset_key}")
+            return _read_obj(joblib_uri, "joblib")
 
+        raise FileNotFoundError(f"Could not find data for {context.asset_key}")

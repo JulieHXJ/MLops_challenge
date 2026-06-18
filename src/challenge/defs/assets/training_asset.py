@@ -22,7 +22,7 @@
 #     train_df: pd.DataFrame,
 #     test_df: pd.DataFrame,
 # ) -> Any:
-#     """Train and evaluate the specific model defined in the experiment config."""
+#     """Train and evaluate the specific model in the experiment config."""
 #     mlflow.set_tracking_uri(os.environ["MLFLOW_TRACKING_URI"])
 #     mlflow.set_experiment("Model Training and Evaluation")
 #     mlflow.autolog()
@@ -68,7 +68,6 @@
 #         if data_commit_hash:
 #             mlflow.set_tag("lakefs_data_commit_hash", data_commit_hash)
 #
-#         # Log the full experiment config as a JSON artifact for exact reproducibility
 #         mlflow.log_dict(experiment_config, "experiment_config.json")
 #
 #         # Log metrics to Dagster Metadata
@@ -81,10 +80,8 @@
 #
 #         context.add_output_metadata(metadata=metadata)
 #
-#         # Attach the MLflow Run ID to the model so the IO Manager can log it to LakeFS
 #         run = mlflow.active_run()
 #         if run:
 #             setattr(model, "_mlflow_run_id", run.info.run_id)
 #
-#     # Return the trained pipeline model so it's pickled and saved to the lakeFS branch
 #     return model

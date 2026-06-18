@@ -1,12 +1,14 @@
-import pandas as pd
+"""module provides helper functions for feature transformation."""
 
+import pandas as pd
 from sklearn.compose import ColumnTransformer
-from sklearn.preprocessing import StandardScaler, MinMaxScaler
+from sklearn.preprocessing import MinMaxScaler, StandardScaler
+
 
 def build_transformer(
     transformation_cfg: dict,
 ) -> ColumnTransformer:
-
+    """Build a column transformer for feature scaling."""
     transformers = []
 
     standard_cols = transformation_cfg.get(
@@ -43,17 +45,13 @@ def build_transformer(
         verbose_feature_names_out=False,
     )
 
+
 def fit_transform_features(
     X: pd.DataFrame,
     transformation_cfg: dict,
 ):
-    """
-    Fit transformer on train data only.
-    """
-
-    transformer = build_transformer(
-        transformation_cfg
-    )
+    """Fit transformer on train data only."""
+    transformer = build_transformer(transformation_cfg)
 
     transformed = transformer.fit_transform(X)
 
@@ -65,14 +63,12 @@ def fit_transform_features(
 
     return X_processed, transformer
 
+
 def transform_features(
     X: pd.DataFrame,
     transformer,
 ):
-    """
-    Apply previously fitted transformer.
-    """
-
+    """Apply previously fitted transformer."""
     transformed = transformer.transform(X)
 
     return pd.DataFrame(
@@ -80,4 +76,3 @@ def transform_features(
         columns=transformer.get_feature_names_out(),
         index=X.index,
     )
-
