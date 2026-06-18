@@ -1,59 +1,50 @@
 import json
+import os
+import pandas as pd
 import tempfile
 import mlflow
 import mlflow.sklearn
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 import numpy as np
 
-
-def evaluate_model(y_true, y_pred):
-    return {
-        "mae": mean_absolute_error(y_true, y_pred),
-        "rmse": np.sqrt(mean_squared_error(y_true, y_pred)),
-        "r2": r2_score(y_true, y_pred),
+def evaluate_multioutput_model(
+    y_true: pd.DataFrame,
+    y_pred: np.ndarray,
+) -> dict[str, float]:
+    """Evaluate a multi-output regression model."""
+    metrics = {
+        "mae": float(mean_absolute_error(y_true, y_pred)),
+        "rmse": float(np.sqrt(mean_squared_error(y_true, y_pred))),
+        "r2": float(r2_score(y_true, y_pred)),
     }
 
+    target_mae = mean_absolute_error(y_true, y_pred, multioutput="raw_values")
+    target_mse = mean_squared_error(y_true, y_pred, multioutput="raw_values")
+    target_r2 = r2_score(y_true, y_pred, multioutput="raw_values")
 
-def log_single_run(
-    model,
-    model_type,
-    target,
-    feature_set_name,
-    feature_columns,
-    X_train,
-    X_val,
-    y_train,
-    y_val,
-):
-    with mlflow.start_run() as run:
-        model.fit(X_train[feature_columns], y_train[target])
+    for i, target in enumerate(y_true.columns):
+        metrics[f"mae_{target}"] = float(target_mae[i])
+        metrics[f"rmse_{target}"] = float(np.sqrt(target_mse[i]))
+        metrics[f"r2_{target}"] = float(target_r2[i])
 
-        y_pred = model.predict(X_val[feature_columns])
-        metrics = evaluate_model(y_val[target], y_pred)
+    return metrics
 
-        mlflow.log_param("target", target)
-        mlflow.log_param("model_type", model_type)
-        mlflow.log_param("feature_set_name", feature_set_name)
-        mlflow.log_param("n_features", len(feature_columns))
 
-        mlflow.log_metrics(metrics)
+def log_feature_metadata(
+    feature_columns: list[str],
+    target_columns: list[str],
+) -> None:
+    """Log feature and target column metadata to MLflow."""
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+        json.dump(feature_columns, f, indent=2)
+        feature_path = f.name
 
-        mlflow.sklearn.log_model(
-            sk_model=model,
-            artifact_path="model",
-        )
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+        json.dump(target_columns, f, indent=2)
+        target_path = f.name
 
-        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
-            json.dump(feature_columns, f, indent=2)
-            feature_file_path = f.name
+    mlflow.log_artifact(feature_path, artifact_path="metadata")
+    mlflow.log_artifact(target_path, artifact_path="metadata")
 
-        mlflow.log_artifact(feature_file_path, artifact_path="metadata")
-
-        return {
-            "run_id": run.info.run_id,
-            "target": target,
-            "model_type": model_type,
-            "feature_set_name": feature_set_name,
-            "feature_columns": feature_columns,
-            **metrics,
-        }
+    os.remove(feature_path)
+    os.remove(target_path)

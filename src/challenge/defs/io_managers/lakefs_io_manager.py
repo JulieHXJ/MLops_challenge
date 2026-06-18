@@ -1,6 +1,5 @@
 """Dagster IO manager for storing pandas DataFrame assets in lakeFS."""
 
-import os
 from typing import Any
 
 import dagster as dg
@@ -8,20 +7,25 @@ import pandas as pd
 from lakefs.exceptions import BadRequestException
 from lakefs_spec import LakeFSFileSystem
 
-from challenge.defs.utils.lakefs_helper import commit_lakefs_branch, get_lakefs_config
+from challenge.defs.utils.lakefs_helper import (
+    commit_lakefs_branch,
+    get_lakefs_config,
+)
 
 
 class LakeFSCSVIOManager(dg.IOManager):
-    """
-    Store and load pandas DataFrame assets as CSV files in lakeFS.
+    """Store and load pandas DataFrame assets as CSV files in lakeFS.
 
     Output path pattern:
         lakefs://<repo>/<branch>/<base_path>/<asset_name>.csv
     """
+
     def __init__(self, base_path: str = "processed"):
+        """Init LakeFSCSVIOManager with base path."""
         self.base_path = base_path.strip("/")
 
     def _get_fs(self) -> LakeFSFileSystem:
+        """Get LakeFS file system."""
         config = get_lakefs_config()
 
         return LakeFSFileSystem(
@@ -31,25 +35,20 @@ class LakeFSCSVIOManager(dg.IOManager):
         )
 
     def _get_lakefs_uri(self, context: Any) -> str:
+        """Get LakeFS URI."""
         config = get_lakefs_config()
 
         asset_path = "/".join(context.asset_key.path)
         object_path = f"{self.base_path}/{asset_path}.csv"
 
-        return (
-            f"lakefs://{config['repo']}/"
-            f"{config['branch']}/"
-            f"{object_path}"
-        )
+        return f"lakefs://{config['repo']}/{config['branch']}/{object_path}"
 
     def handle_output(
         self,
         context: dg.OutputContext,
         obj: pd.DataFrame,
     ) -> None:
-        """
-        Write a pandas DataFrame output to lakeFS and commit the branch.
-        """
+        """Write a pandas DataFrame output to lakeFS and commit the branch."""
         if not isinstance(obj, pd.DataFrame):
             raise TypeError(
                 f"LakeFSCSVIOManager only supports pandas DataFrame outputs. "
@@ -98,9 +97,7 @@ class LakeFSCSVIOManager(dg.IOManager):
         context.add_output_metadata(metadata)
 
     def load_input(self, context: dg.InputContext) -> pd.DataFrame:
-        """
-        Load a pandas DataFrame input from lakeFS.
-        """
+        """Load a pandas DataFrame input from lakeFS."""
         lakefs_uri = self._get_lakefs_uri(context)
         fs = self._get_fs()
 

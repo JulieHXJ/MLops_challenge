@@ -3,11 +3,12 @@
 import dagster as dg
 import pandas as pd
 
-from challenge.defs.utils.metadata_helper import metadata_extractor
 from challenge.defs.utils.data_preprocessing_helper import split_range_columns
 from challenge.defs.utils.curve_feature_engineering import CurveFeatureExtractor
+from challenge.defs.utils.metadata_helper import metadata_extractor
 
 extractor = CurveFeatureExtractor()
+
 
 @dg.asset(group_name="data", io_manager_key="io_manager")
 def splited_range_data(
@@ -27,7 +28,7 @@ def splited_range_data(
     return data
 
 
-@dg.asset(group_name="data", io_manager_key="io_manager")
+@dg.asset(group_name="data", io_manager_key="lakefs_io_manager")
 def added_graph_features(
     context: dg.AssetExecutionContext, splited_range_data: pd.DataFrame
 ) -> pd.DataFrame:
