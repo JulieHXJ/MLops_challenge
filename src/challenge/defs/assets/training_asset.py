@@ -49,7 +49,9 @@ def train_and_score_all_models(
         current_params = dict(params.get(model_name, {}))
         scaler_name = current_params.pop("scaler_name", "standard")
         model = ModelFactory.create(
-            model_name=model_name, params=current_params, scaler_name=scaler_name
+            model_name=model_name,
+            params=current_params,
+            scaler_name=scaler_name,
         )
         trainer = Trainer(model)
 

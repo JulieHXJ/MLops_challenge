@@ -7,9 +7,9 @@ from sklearn.base import RegressorMixin
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.linear_model import LinearRegression
 from sklearn.multioutput import MultiOutputRegressor
-from xgboost import XGBRegressor
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import StandardScaler, MinMaxScaler
+from sklearn.preprocessing import MinMaxScaler, StandardScaler
+from xgboost import XGBRegressor
 
 
 class ModelFactory:
@@ -35,7 +35,9 @@ class ModelFactory:
         params: Mapping[str, Any] | None = None,
         scaler_name: str | None = "standard",
     ) -> RegressorMixin | Pipeline:
-        """Create a configured model instance, optionally wrapped in a Pipeline with a scaler.
+        """Create a configured model instance, optionally wrapped.
+
+        in a Pipeline with a scaler.
 
         Parameters
         ----------
@@ -44,12 +46,15 @@ class ModelFactory:
         params : Mapping[str, Any] | None
             Optional keyword arguments for the model constructor.
         scaler_name : str | None
-            The key matching an item in the SCALER_REGISTRY dictionary. If None, no scaler is used.
+            The key matching an item in the SCALER_REGISTRY dictionary.
+            If None, no scaler is used.
 
         Returns
         -------
         RegressorMixin | Pipeline
-            The instantiated model, or a Pipeline containing the scaler and the model.
+            The instantiated model, or a Pipeline containing
+            the scaler and the model.
+
         """
         clean_name = str(model_name).strip()
 
@@ -67,7 +72,7 @@ class ModelFactory:
             model_instance = MultiOutputRegressor(base_model)
         else:
             model_instance = base_model
-            
+
         if scaler_name:
             clean_scaler = str(scaler_name).strip().lower()
             if clean_scaler not in cls.SCALER_REGISTRY:
@@ -76,11 +81,10 @@ class ModelFactory:
                     f"Unsupported scaler '{clean_scaler}'. "
                     f"Available options: {valid_scalers}"
                 )
-            
+
             scaler_instance = cls.SCALER_REGISTRY[clean_scaler]()
-            return Pipeline(steps=[
-                ("scaler", scaler_instance),
-                ("model", model_instance)
-            ])
-            
+            return Pipeline(
+                steps=[("scaler", scaler_instance), ("model", model_instance)]
+            )
+
         return model_instance
