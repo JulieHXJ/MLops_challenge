@@ -25,18 +25,19 @@ def filter_material_data(
 ) -> tuple[pd.DataFrame, dict]:
     """Apply mandatory filters and add a configurable f012 flag.
 
-    filter:
-    - f023 == 0
-    - f041 == 0
-    - f090 contains more than 5 pairs
+        filter:
+        - f023 == 0
+        - f041 == 0
+        - f090 contains more than 5 pairs
 
-    f012 is added as a configurable flag。
+        f012 is added as a configurable flag。
 
-    Drop columns having 35% + null values (f014, f059)
-    Drop rows with null values for f017 and f069
+        Drop columns having 35% + null values (f014, f059)
+        Drop rows with null values for f017 and f067
 
-    Drop duplicate rows!!
-    """
+        Drop duplicate rows!!
+        """
+
     data = df.drop(
         columns=["f052", "f088", "f005"],
         errors="ignore",
@@ -102,7 +103,9 @@ def filter_material_data(
     # Required fields
     # --------------------------------------------------
 
-    filtered = filtered.dropna(subset=["f017", "f067"]).copy()
+    filtered = filtered.dropna(
+        subset=["f017", "f067"]
+    ).copy()
 
     # --------------------------------------------------
     # Delete duplicate
@@ -110,7 +113,11 @@ def filter_material_data(
     # Keep first occurrence
     # --------------------------------------------------
 
-    dup_subset = [col for col in filtered.columns if col != "source_file"]
+    dup_subset = [
+        col
+        for col in filtered.columns
+        if col != "source_file"
+    ]
 
     before_dedup = len(filtered)
 
