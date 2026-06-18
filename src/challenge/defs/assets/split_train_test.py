@@ -4,15 +4,17 @@ import dagster as dg
 import pandas as pd
 from sklearn.model_selection import train_test_split
 
+from challenge.defs.utils import experiment_partitions
 from challenge.defs.utils.metadata_helper import metadata_extractor
 
 
 @dg.multi_asset(
     outs={
-        "train_df": dg.AssetOut(),
-        "test_df": dg.AssetOut(),
+        "train_df": dg.AssetOut(io_manager_key="lakefs_io_manager"),
+        "test_df": dg.AssetOut(io_manager_key="lakefs_io_manager"),
     },
     group_name="model_train_eval",
+    partitions_def=experiment_partitions,
 )
 def split_train_test(
     context: dg.AssetExecutionContext,

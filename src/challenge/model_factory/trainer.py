@@ -82,19 +82,24 @@ class Trainer:
 
         # If y_test has multiple columns, compute per-target metrics as well
         if isinstance(y_test, pd.DataFrame) and y_test.shape[1] > 1:
-            mae_raw = mean_absolute_error(y_test, y_pred, multioutput="raw_values")
-            mse_raw = mean_squared_error(y_test, y_pred, multioutput="raw_values")
+            mae_raw = mean_absolute_error(
+                y_test, y_pred, multioutput="raw_values"
+            )
+            mse_raw = mean_squared_error(
+                y_test, y_pred, multioutput="raw_values"
+            )
             r2_raw = r2_score(y_test, y_pred, multioutput="raw_values")
-            
+
             for i, col in enumerate(y_test.columns):
                 metrics[f"mae_{col}"] = float(mae_raw[i])
                 metrics[f"rmse_{col}"] = float(np.sqrt(mse_raw[i]))
                 metrics[f"r2_{col}"] = float(r2_raw[i])
-        
+
         try:
             from sklearn.metrics import log_loss
+
             metrics["log_loss"] = float(log_loss(y_test, y_pred))
-        except Exception as e:
+        except Exception:
             pass
 
         return metrics

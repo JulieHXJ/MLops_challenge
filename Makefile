@@ -30,6 +30,10 @@ dagster:
 
 dg: dagster
 
+dg-stop:
+	-@pkill -f "dg dev" || true
+	-@pkill -f "dagster dev" || true
+
 mlflow:
 	uv run mlflow ui --port 5000
 

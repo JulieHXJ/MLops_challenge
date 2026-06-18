@@ -31,14 +31,35 @@ def get_lakefs_config() -> dict:
     return config
 
 
+def ensure_lakefs_branch(branch: str, source_branch: str | None = None) -> None:
+    """Ensure a lakeFS branch exists, creating it from a source branch if not."""
+    config = get_lakefs_config()
+    client = Client(
+        host=config["endpoint"],
+        username=config["access_key_id"],
+        password=config["secret_access_key"],
+    )
+    if source_branch is None:
+        source_branch = config["branch"]
+        
+    repo = lakefs.Repository(config["repo"], client=client)
+    try:
+        # Check if the branch exists by trying to get its head commit
+        repo.branch(branch).head
+    except Exception:
+        # If it fails, assume the branch does not exist and create it
+        repo.branch(branch).create(source_reference=source_branch)
+
+
 def commit_lakefs_branch(
-    message: str, metadata: dict | None = None
+    message: str, metadata: dict | None = None, branch: str | None = None
 ) -> str | None:
-    """Commit current changes on the configured lakeFS branch.
+    """Commit current changes on the configured or specified lakeFS branch.
 
     Returns the commit ID.
     """
     config = get_lakefs_config()
+    target_branch = branch or config["branch"]
 
     client = Client(
         host=config["endpoint"],
@@ -49,7 +70,7 @@ def commit_lakefs_branch(
     try:
         commit = (
             lakefs.Repository(config["repo"], client=client)
-            .branch(config["branch"])  # TODO
+            .branch(target_branch)
             .commit(message, metadata=metadata or {})
         )
 
@@ -59,3 +80,20 @@ def commit_lakefs_branch(
         if "no changes" in str(error).lower():
             return None
         raise
+
+def get_lakefs_branch_head(branch: str | None = None) -> str | None:
+    """Get the head commit ID of the specified lakeFS branch."""
+    config = get_lakefs_config()
+    target_branch = branch or config["branch"]
+
+    client = Client(
+        host=config["endpoint"],
+        username=config["access_key_id"],
+        password=config["secret_access_key"],
+    )
+
+    try:
+        commit = lakefs.Repository(config["repo"], client=client).branch(target_branch).head
+        return commit.id
+    except Exception:
+        return None
