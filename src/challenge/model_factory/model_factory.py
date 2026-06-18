@@ -4,12 +4,13 @@ from collections.abc import Mapping
 from typing import Any
 
 from sklearn.base import RegressorMixin
+from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestRegressor, ExtraTreesRegressor
 from sklearn.linear_model import LinearRegression, Ridge
 from sklearn.multioutput import MultiOutputRegressor
-from xgboost import XGBRegressor
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import StandardScaler, MinMaxScaler
+from sklearn.preprocessing import MinMaxScaler, StandardScaler
+from xgboost import XGBRegressor
 
 
 class ModelFactory:
@@ -34,10 +35,12 @@ class ModelFactory:
     def create(
         cls,
         model_name: str,
-        params: Mapping[str, Any] | None = None,
-        scaler_name: str | None = "standard",
+        model_params: Mapping[str, Any] | None = None,
+        transformation: Mapping[str, list[str]] | None = None,
     ) -> RegressorMixin | Pipeline:
-        """Create a configured model instance, optionally wrapped in a Pipeline with a scaler.
+        """Create a configured model instance, optionally wrapped.
+
+        in a Pipeline with a scaler via ColumnTransformer.
 
         Parameters
         ----------
@@ -45,13 +48,15 @@ class ModelFactory:
             The key matching an item in the REGISTRY dictionary.
         params : Mapping[str, Any] | None
             Optional keyword arguments for the model constructor.
-        scaler_name : str | None
-            The key matching an item in the SCALER_REGISTRY dictionary. If None, no scaler is used.
+        transformation : Mapping[str, list[str]] | None
+            A mapping from scaler name (e.g., 'standard', 'minmax') to a list of feature columns.
 
         Returns
         -------
         RegressorMixin | Pipeline
-            The instantiated model, or a Pipeline containing the scaler and the model.
+            The instantiated model, or a Pipeline containing
+            the column transformer and the model.
+
         """
         clean_name = str(model_name).strip()
 
@@ -62,7 +67,7 @@ class ModelFactory:
                 f"Available options: {list(cls.REGISTRY.keys())}"
             )
 
-        base_model = cls.REGISTRY[model_name](**dict(params or {}))
+        base_model = cls.REGISTRY[model_name](**dict(model_params or {}))
 
         if scaler_name is None:
             return base_model

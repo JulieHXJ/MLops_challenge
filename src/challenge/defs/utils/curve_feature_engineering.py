@@ -43,8 +43,8 @@ class CurveFeatureExtractor:
         }
 
     def compute_f090_features(self, x, y):
-        """
-        Smooth monotonic curve family
+        """Smooth monotonic curve family.
+
         Focus: trend + knee location + transition region
         """
 
@@ -70,8 +70,8 @@ class CurveFeatureExtractor:
 
                 # Midpoint of transition region
                 transition_temp = (
-                                          transition_start_temp + transition_end_temp
-                                  ) / 2.0
+                    transition_start_temp + transition_end_temp
+                ) / 2.0
             else:
                 transition_start_temp = np.nan
                 transition_temp = np.nan
@@ -83,12 +83,14 @@ class CurveFeatureExtractor:
             transition_temp = np.nan
             transition_end_temp = np.nan
 
-        feats.update({
-            "knee_location": knee_location,
-            "transition_start_temp": transition_start_temp,
-            "transition_temp": transition_temp,
-            "transition_end_temp": transition_end_temp,
-        })
+        feats.update(
+            {
+                "knee_location": knee_location,
+                "transition_start_temp": transition_start_temp,
+                "transition_temp": transition_temp,
+                "transition_end_temp": transition_end_temp,
+            }
+        )
 
         return feats
 

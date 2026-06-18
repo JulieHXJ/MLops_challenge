@@ -1,24 +1,37 @@
 """Training asset module."""
 
 import os
+from typing import Any
+
 import dagster as dg
 import mlflow
 import pandas as pd
 
-from challenge.defs.utils.config import (
-    NON_FEATURE_COLUMNS, 
-    TARGETS, 
-    MAX_RMSE_TO_REGISTER,
-    REGISTERED_MODEL_NAME,
-    params
+from challenge.defs.utils import experiment, experiment_partitions
+from challenge.model_factory.model_factory import ModelFactory
+from challenge.model_factory.trainer import Trainer
 
-)
 from challenge.model_factory import ModelFactory, Trainer
 from challenge.mlflow_module.evaluation import log_feature_metadata, evaluate_multioutput_model
 
 from dotenv import load_dotenv
 
 load_dotenv()
+
+# @dg.asset(
+#     group_name="model_train_eval",
+#     io_manager_key="lakefs_io_manager",
+#     partitions_def=experiment_partitions,
+# )
+# def train_and_score_model(
+# from challenge.defs.utils.config import (
+#     NON_FEATURE_COLUMNS, 
+#     TARGETS, 
+#     MAX_RMSE_TO_REGISTER,
+#     REGISTERED_MODEL_NAME,
+#     params
+
+# )
 
 def prepare_multioutput_data(
     train_df: pd.DataFrame,

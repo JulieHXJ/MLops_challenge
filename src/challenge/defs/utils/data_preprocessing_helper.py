@@ -1,3 +1,5 @@
+"""Filtering Helper."""
+
 import pandas as pd
 
 from challenge.defs.utils.config import TARGETS, RANGE_COLUMNS, SEQUENCE_COLUMNS
@@ -5,6 +7,7 @@ from challenge.defs.utils.curve_feature_engineering import CurveFeatureExtractor
 from challenge.defs.utils.metadata_helper import metadata_extractor
 
 DROP_COLUMNS = TARGETS + ["source_file", "flag_f012"]
+
 
 def filter_material_data(
     df: pd.DataFrame,
@@ -14,19 +17,18 @@ def filter_material_data(
 ) -> tuple[pd.DataFrame, dict]:
     """Apply mandatory filters and add a configurable f012 flag.
 
-        filter:
-        - f023 == 0
-        - f041 == 0
-        - f090 contains more than 5 pairs
+    filter:
+    - f023 == 0
+    - f041 == 0
+    - f090 contains more than 5 pairs
 
-        f012 is added as a configurable flag。
+    f012 is added as a configurable flag。
 
         Drop columns having 35% + null values (f014, f059)
         Drop rows with null values for f017 and f067
 
-        Drop duplicate rows!!
-        """
-
+    Drop duplicate rows!!
+    """
     data = df.drop(
         columns=["f052", "f088", "f005"],
         errors="ignore",
@@ -92,9 +94,7 @@ def filter_material_data(
     # Required fields
     # --------------------------------------------------
 
-    filtered = filtered.dropna(
-        subset=["f017", "f067"]
-    ).copy()
+    filtered = filtered.dropna(subset=["f017", "f067"]).copy()
 
     # --------------------------------------------------
     # Delete duplicate
@@ -102,22 +102,16 @@ def filter_material_data(
     # Keep first occurrence
     # --------------------------------------------------
 
-    dup_subset = [
-        col
-        for col in filtered.columns
-        if col != "source_file"
-    ]
+    dup_subset = [col for col in filtered.columns if col != "source_file"]
 
     before_dedup = len(filtered)
 
-    filtered = (
-        filtered
-        .drop_duplicates(
-            subset=dup_subset,
-            keep="first",
-        )
-        .reset_index(drop=True)
-    )
+    filtered = filtered.drop_duplicates(
+        subset=dup_subset,
+        keep="first",
+    ).reset_index(drop=True)
+
+    filtered = _split_data_range(filtered)
 
     duplicates_removed = before_dedup - len(filtered)
 
@@ -134,6 +128,7 @@ def filter_material_data(
         "passes_mandatory_filter_count": int(mandatory_filter.sum()),
         "f012_flag_count_after_filter": int(filtered["flag_f012"].sum()),
         "duplicate_rows_removed": duplicates_removed,
+        "range_columns_split_and_dropped": RANGE_COLUMNS,
     }
 
     return filtered, metadata
