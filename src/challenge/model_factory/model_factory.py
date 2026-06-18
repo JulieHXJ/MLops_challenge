@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from sklearn.base import RegressorMixin
+from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.linear_model import LinearRegression
 from sklearn.multioutput import MultiOutputRegressor
@@ -16,8 +17,6 @@ class ModelFactory:
     """Factory for creating model instances and optional scaling pipelines."""
 
     REGISTRY: dict[str, Any] = {
-        "random_forest": RandomForestRegressor,
-        "xgboost": XGBRegressor,
         "multiout_linear": LinearRegression,
         "multiout_random_forest": RandomForestRegressor,
         "multiout_xgboost": XGBRegressor,
@@ -33,11 +32,11 @@ class ModelFactory:
         cls,
         model_name: str,
         params: Mapping[str, Any] | None = None,
-        scaler_name: str | None = "standard",
+        transformation: Mapping[str, list[str]] | None = None,
     ) -> RegressorMixin | Pipeline:
         """Create a configured model instance, optionally wrapped.
 
-        in a Pipeline with a scaler.
+        in a Pipeline with a scaler via ColumnTransformer.
 
         Parameters
         ----------
@@ -45,15 +44,14 @@ class ModelFactory:
             The key matching an item in the REGISTRY dictionary.
         params : Mapping[str, Any] | None
             Optional keyword arguments for the model constructor.
-        scaler_name : str | None
-            The key matching an item in the SCALER_REGISTRY dictionary.
-            If None, no scaler is used.
+        transformation : Mapping[str, list[str]] | None
+            A mapping from scaler name (e.g., 'standard', 'minmax') to a list of feature columns.
 
         Returns
         -------
         RegressorMixin | Pipeline
             The instantiated model, or a Pipeline containing
-            the scaler and the model.
+            the column transformer and the model.
 
         """
         clean_name = str(model_name).strip()
@@ -66,6 +64,7 @@ class ModelFactory:
             )
 
         kw_args = dict(params) if params else {}
+        kw_args.pop("scaler_name", None)
         base_model = cls.REGISTRY[clean_name](**kw_args)
 
         if clean_name.startswith("multiout_"):
@@ -73,18 +72,28 @@ class ModelFactory:
         else:
             model_instance = base_model
 
-        if scaler_name:
-            clean_scaler = str(scaler_name).strip().lower()
-            if clean_scaler not in cls.SCALER_REGISTRY:
-                valid_scalers = list(cls.SCALER_REGISTRY.keys())
-                raise ValueError(
-                    f"Unsupported scaler '{clean_scaler}'. "
-                    f"Available options: {valid_scalers}"
+        if transformation:
+            transformers = []
+            for scaler_key, columns in transformation.items():
+                if not columns:
+                    continue
+                clean_scaler = str(scaler_key).strip().lower()
+                if clean_scaler not in cls.SCALER_REGISTRY:
+                    valid_scalers = list(cls.SCALER_REGISTRY.keys())
+                    raise ValueError(
+                        f"Unsupported scaler '{clean_scaler}'. "
+                        f"Available options: {valid_scalers}"
+                    )
+                scaler_instance = cls.SCALER_REGISTRY[clean_scaler]()
+                transformers.append((clean_scaler, scaler_instance, columns))
+            
+            if transformers:
+                preprocessor = ColumnTransformer(
+                    transformers=transformers,
+                    remainder="passthrough"
                 )
-
-            scaler_instance = cls.SCALER_REGISTRY[clean_scaler]()
-            return Pipeline(
-                steps=[("scaler", scaler_instance), ("model", model_instance)]
-            )
+                return Pipeline(
+                    steps=[("preprocessor", preprocessor), ("model", model_instance)]
+                )
 
         return model_instance
