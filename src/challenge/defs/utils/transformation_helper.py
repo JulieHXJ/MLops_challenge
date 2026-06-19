@@ -12,12 +12,12 @@ def build_transformer(
     transformers = []
 
     standard_cols = transformation_cfg.get(
-        "standard_scale",
+        "standard",
         [],
     )
 
     minmax_cols = transformation_cfg.get(
-        "minmax_scale",
+        "minmax",
         [],
     )
 

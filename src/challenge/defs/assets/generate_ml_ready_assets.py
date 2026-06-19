@@ -64,7 +64,7 @@ def generate_ml_ready_assets(experiment_cfg: dict):
             X_train_processed, transformer = fit_transform_features(
                 X_train,
                 _model_cfg.get(
-                    "transformations",
+                    "transformation",
                     {},
                 ),
             )
