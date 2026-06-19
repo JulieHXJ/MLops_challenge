@@ -2,7 +2,7 @@
 
 import pandas as pd
 
-from challenge.defs.utils.config import TARGETS, RANGE_COLUMNS, SEQUENCE_COLUMNS
+from challenge.defs.utils.config import TARGETS, RANGE_COLUMNS
 from challenge.defs.utils.curve_feature_engineering import CurveFeatureExtractor
 from challenge.defs.utils.metadata_helper import metadata_extractor
 
@@ -147,13 +147,3 @@ def filter_material_data(
     return filtered, metadata
 
 
-# def build_feature_matrix(df: pd.DataFrame) -> pd.DataFrame:
-#     data = split_range_columns(df)
-
-#     extractor = CurveFeatureExtractor()
-#     data = extractor.transform(data)
-
-#     data = data.drop(columns=SEQUENCE_COLUMNS, errors="ignore")
-#     data = data.drop(columns=DROP_COLUMNS, errors="ignore")
-
-#     return data

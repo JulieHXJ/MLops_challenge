@@ -22,19 +22,21 @@ def generate_ml_ready_assets(experiment_cfg: dict):
     
     assets = []
 
-    for model_name, model_cfg in experiment_cfg.items():
-        features = model_cfg["features"]
-        target = model_cfg["targets"]
+    for experiment_name, exp_cfg in experiment_cfg.items():
+        features = exp_cfg["features"]
+        targets = exp_cfg["targets"]
+        model_type = exp_cfg["model"]
+        feature_set_name = exp_cfg["feature_set"]
 
         @dg.asset(
-            name=f"{model_name}_ml_ready_dataset",
+            name=f"{experiment_name}_ml_ready_dataset",
             group_name="model_train_eval",
             ins={
                 "train_df": dg.AssetIn("train_df"),
                 "test_df": dg.AssetIn("test_df"),
             },
             io_manager_key="lakefs_io_manager",
-            metadata={"lakefs_branch": model_name},
+            metadata={"lakefs_branch": experiment_name},
         )
         def ml_ready_dataset(
             context: dg.AssetExecutionContext,
@@ -42,19 +44,21 @@ def generate_ml_ready_assets(experiment_cfg: dict):
             test_df: pd.DataFrame,
             *,
             _features=features,
-            _target=target,
-            _model_name=model_name,
-            _model_cfg=model_cfg,
+            _targets=targets,
+            _experiment_name=experiment_name,
+            _model_type=model_type,
+            _feature_set_name=feature_set_name,
+            _exp_cfg=exp_cfg,
         ):
             # -------------------------
             # Feature selection
             # -------------------------
 
             X_train = train_df[_features].copy()
-            y_train = train_df[_target].copy()
+            y_train = train_df[_targets].copy()
 
             X_test = test_df[_features].copy()
-            y_test = test_df[_target].copy()
+            y_test = test_df[_targets].copy()
 
             # -------------------------
             # Train preprocessing
@@ -62,7 +66,7 @@ def generate_ml_ready_assets(experiment_cfg: dict):
 
             X_train_processed, transformer = fit_transform_features(
                 X_train,
-                _model_cfg.get(
+                _exp_cfg.get(
                     "transformation",
                     {},
                 ),
@@ -77,17 +81,6 @@ def generate_ml_ready_assets(experiment_cfg: dict):
                 transformer,
             )
 
-            context.add_output_metadata(
-                {
-                    "model": _model_name,
-                    "target": _target,
-                    "n_features": len(_features),
-                    "train_rows": len(X_train_processed),
-                    "test_rows": len(X_test_processed),
-                    "features": ", ".join(_features),
-                }
-            )
-
             result = {
                 "X_train": X_train_processed,
                 "y_train": y_train,
@@ -96,9 +89,27 @@ def generate_ml_ready_assets(experiment_cfg: dict):
                 "feature_names": list(X_train_processed.columns),
             }
 
-            with mlflow.start_run(run_name=f"{_model_name}_data_prep"):
+            context.add_output_metadata(
+                {
+                    "experiment": _experiment_name,
+                    "model_type": _model_type,
+                    "feature_set": _feature_set_name,
+                    "targets": ", ".join(_targets),
+                    "n_features": len(_features),
+                    "train_rows": len(X_train_processed),
+                    "test_rows": len(X_test_processed),
+                    "features": ", ".join(_features),
+                }
+            )
+
+            with mlflow.start_run(run_name=f"{_experiment_name}_data_prep"):
                 mlflow.log_params(
-                    {"model_name": _model_name, "n_features": len(_features)}
+                    {
+                        "experiment": _experiment_name,
+                        "model_type": _model_type,
+                        "feature_set": _feature_set_name,
+                        "n_features": len(_features),
+                    }
                 )
 
                 run = mlflow.active_run()
@@ -106,7 +117,7 @@ def generate_ml_ready_assets(experiment_cfg: dict):
                     context.add_output_metadata(
                         {
                             "mlflow_run_id": run.info.run_id,
-                            "feature_names": result.get("feature_names", []),
+                            "feature_names": result["feature_names"],
                         }
                     )
                     result["_mlflow_run_id"] = run.info.run_id
