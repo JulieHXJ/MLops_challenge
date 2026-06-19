@@ -8,6 +8,15 @@ from challenge.defs.utils.metadata_helper import metadata_extractor
 
 DROP_COLUMNS = TARGETS + ["source_file", "flag_f012"]
 
+def _split_data_range(data: pd.DataFrame) -> pd.DataFrame:
+    """Split the range data in separate columns and convert to numeric."""
+    for col in RANGE_COLUMNS:
+        data[[f"{col}_low", f"{col}_high"]] = (
+            data[col].str.split("-", expand=True).astype(float)
+        )
+
+    data.drop(columns=RANGE_COLUMNS, inplace=True)
+    return data
 
 def filter_material_data(
     df: pd.DataFrame,
@@ -24,8 +33,8 @@ def filter_material_data(
 
     f012 is added as a configurable flag。
 
-        Drop columns having 35% + null values (f014, f059)
-        Drop rows with null values for f017 and f067
+    Drop columns having 35% + null values (f014, f059)
+    Drop rows with null values for f017 and f067
 
     Drop duplicate rows!!
     """
