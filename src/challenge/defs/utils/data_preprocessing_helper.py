@@ -2,19 +2,11 @@
 
 import pandas as pd
 
-from challenge.defs.utils.config import RANGE_COLUMNS
+from challenge.defs.utils.config import TARGETS, RANGE_COLUMNS, SEQUENCE_COLUMNS
+from challenge.defs.utils.curve_feature_engineering import CurveFeatureExtractor
 from challenge.defs.utils.metadata_helper import metadata_extractor
 
-
-def _split_data_range(data: pd.DataFrame) -> pd.DataFrame:
-    """Split the range data in separate columns and convert to numeric."""
-    for col in RANGE_COLUMNS:
-        data[[f"{col}_low", f"{col}_high"]] = (
-            data[col].str.split("-", expand=True).astype(float)
-        )
-
-    data.drop(columns=RANGE_COLUMNS, inplace=True)
-    return data
+DROP_COLUMNS = TARGETS + ["source_file", "flag_f012"]
 
 
 def filter_material_data(
@@ -32,8 +24,8 @@ def filter_material_data(
 
     f012 is added as a configurable flag。
 
-    Drop columns having 35% + null values (f014, f059)
-    Drop rows with null values for f017 and f069
+        Drop columns having 35% + null values (f014, f059)
+        Drop rows with null values for f017 and f067
 
     Drop duplicate rows!!
     """
@@ -140,3 +132,31 @@ def filter_material_data(
     }
 
     return filtered, metadata
+
+
+def split_range_columns(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    split ranged features f008 & f054 into low & high numeric features
+    """
+    data = df.copy()
+
+    for col in RANGE_COLUMNS:
+        data[[f"{col}_low", f"{col}_high"]] = (
+            data[col].str.split("-", expand=True).astype(float)
+        )
+
+    data = data.drop(columns=RANGE_COLUMNS)
+
+    return data
+
+
+def build_feature_matrix(df: pd.DataFrame) -> pd.DataFrame:
+    data = split_range_columns(df)
+
+    extractor = CurveFeatureExtractor()
+    data = extractor.transform(data)
+
+    data = data.drop(columns=SEQUENCE_COLUMNS, errors="ignore")
+    data = data.drop(columns=DROP_COLUMNS, errors="ignore")
+
+    return data

@@ -94,12 +94,11 @@ class Trainer:
                 metrics[f"mae_{col}"] = float(mae_raw[i])
                 metrics[f"rmse_{col}"] = float(np.sqrt(mse_raw[i]))
                 metrics[f"r2_{col}"] = float(r2_raw[i])
-
+        
         try:
             from sklearn.metrics import log_loss
-
             metrics["log_loss"] = float(log_loss(y_test, y_pred))
-        except Exception:
+        except Exception as e:
             pass
 
         return metrics
