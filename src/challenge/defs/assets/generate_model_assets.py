@@ -8,7 +8,8 @@ from sklearn.ensemble import RandomForestRegressor
 from xgboost import XGBRegressor
 
 from challenge.defs.utils.config import experiment
-from challenge.defs.utils.model_eval_helper import regression_metrics, evaluate_multioutput_model
+from challenge.defs.utils.model_eval_helper import cross_validate_multioutput_model
+from challenge.defs.utils.transformation_helper import fit_transform_features
 
 mlflow.set_tracking_uri(
     os.environ.get("MLFLOW_TRACKING_URI", "http://localhost:5000")
@@ -53,54 +54,53 @@ def create_model_assets(
             _estimator_cls=estimator_cls,
         ):
 
-            X_train = ml_ready_dataset["X_train"]
-            y_train = ml_ready_dataset["y_train"]
-
-            X_test = ml_ready_dataset["X_test"]
-            y_test = ml_ready_dataset["y_test"]
+            # ── Unpack (new keys from ml_ready_dataset) ─────────────────
+            X_raw = ml_ready_dataset["X_raw"]
+            y = ml_ready_dataset["y"]
 
             with mlflow.start_run(run_name=f"{_model_name}_training"):
+
+                # ── 1. 5-fold CV on raw data (fit_transform inside each fold) ──
+                cv_metrics, fold_metrics = cross_validate_multioutput_model(
+                    estimator_cls=_estimator_cls,
+                    estimator_params=_model_cfg["params"],
+                    model_cfg=_model_cfg,
+                    X_raw=X_raw,
+                    y=y,
+                )
+
+                # Log per-fold metrics as nested runs
+                for fold_idx, fm in enumerate(fold_metrics):
+                    with mlflow.start_run(run_name=f"fold_{fold_idx + 1}", nested=True):
+                        mlflow.log_metrics({f"val_{k}": v for k, v in fm.items()})
+
+                # Log aggregated CV metrics to parent run
+                mlflow.log_metrics(cv_metrics)
+
+                # ── 2. Final model: fit transformer + model on ALL data ──────
+                X_processed, _ = fit_transform_features(
+                    X_raw, _model_cfg.get("transformation", {})
+                )
                 model = _estimator_cls(**_model_cfg["params"])
 
-                model.fit(
-                    X_train,
-                    y_train,
-                )
+                model.fit(X_processed, y)
 
-                train_pred = model.predict(X_train)
-
-                test_pred = model.predict(X_test)
-
-                train_metrics = evaluate_multioutput_model(
-                    y_train,
-                    train_pred,
-                )
-
-                test_metrics = evaluate_multioutput_model(
-                    y_test,
-                    test_pred,
-                )
-
-                mlflow.log_dict(model_cfg, "experiment_config.json")
+                mlflow.log_dict(_model_cfg, "experiment_config.json")
 
                 result = {
                     "model": model,
-                    "train_metrics": train_metrics,
-                    "test_metrics": test_metrics,
-                    "feature_names": list(X_train.columns),
+                    "cv_metrics": cv_metrics,
+                    "fold_metrics": fold_metrics,
+                    "feature_names": list(X_processed.columns),
                 }
 
                 run = mlflow.active_run()
                 if run:
                     mlflow.set_tag("lakefs_branch", _model_name)
-                    context.add_output_metadata(
-                        {"mlflow_run_id": run.info.run_id}
-                    )
+                    context.add_output_metadata({"mlflow_run_id": run.info.run_id})
                     result["_mlflow_run_id"] = run.info.run_id
-                    mlflow.log_metrics(train_metrics)
-                    mlflow.log_metrics(test_metrics)
 
-                return result
+            return result
 
         assets.append(train_model)
 
