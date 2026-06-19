@@ -31,16 +31,14 @@ def generate_ml_ready_assets(experiment_cfg: dict):
             name=f"{model_name}_ml_ready_dataset",
             group_name="model_train_eval",
             ins={
-                "train_df": dg.AssetIn("train_df"),
-                "test_df": dg.AssetIn("test_df"),
+                "added_graph_features": dg.AssetIn("added_graph_features"),
             },
             io_manager_key="lakefs_io_manager",
             metadata={"lakefs_branch": model_name},
         )
         def ml_ready_dataset(
             context: dg.AssetExecutionContext,
-            train_df: pd.DataFrame,
-            test_df: pd.DataFrame,
+            added_graph_features: pd.DataFrame,
             *,
             _features=features,
             _target=target,
@@ -48,53 +46,27 @@ def generate_ml_ready_assets(experiment_cfg: dict):
             _model_cfg=model_cfg,
         ):
             # -------------------------
-            # Feature selection
+            # Feature & target selection
+            # No fit_transform here — done per fold in train_model to avoid leakage
             # -------------------------
-
-            X_train = train_df[_features].copy()
-            y_train = train_df[_target].copy()
-
-            X_test = test_df[_features].copy()
-            y_test = test_df[_target].copy()
-
-            # -------------------------
-            # Train preprocessing
-            # -------------------------
-
-            X_train_processed, transformer = fit_transform_features(
-                X_train,
-                _model_cfg.get(
-                    "transformation",
-                    {},
-                ),
-            )
-
-            # -------------------------
-            # Test preprocessing
-            # -------------------------
-
-            X_test_processed = transform_features(
-                X_test,
-                transformer,
-            )
+            X_raw = added_graph_features[_features].copy()
+            y = added_graph_features[_target].copy()
 
             context.add_output_metadata(
                 {
                     "model": _model_name,
                     "target": _target,
                     "n_features": len(_features),
-                    "train_rows": len(X_train_processed),
-                    "test_rows": len(X_test_processed),
+                    "total_rows": len(X_raw),
                     "features": ", ".join(_features),
                 }
             )
 
             result = {
-                "X_train": X_train_processed,
-                "y_train": y_train,
-                "X_test": X_test_processed,
-                "y_test": y_test,
-                "feature_names": list(X_train_processed.columns),
+                "X_raw": X_raw,  # raw, unprocessed — CV loop will fit_transform per fold
+                "y": y,
+                "feature_names": list(X_raw.columns),
+                "model_cfg": _model_cfg,  # pass cfg so train_model can access transformation config per fold
             }
 
             with mlflow.start_run(run_name=f"{_model_name}_data_prep"):
