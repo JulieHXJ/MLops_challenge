@@ -2,8 +2,6 @@
 
 import dagster as dg
 import pandas as pd
-
-from challenge.defs.utils.data_preprocessing_helper import split_range_columns
 from challenge.defs.utils.curve_feature_engineering import CurveFeatureExtractor
 from challenge.defs.utils.metadata_helper import metadata_extractor
 

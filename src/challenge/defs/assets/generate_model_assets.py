@@ -8,7 +8,7 @@ from sklearn.ensemble import RandomForestRegressor
 from xgboost import XGBRegressor
 
 from challenge.defs.utils.config import experiment
-from challenge.defs.utils.model_eval_helper import regression_metrics
+from challenge.defs.utils.model_eval_helper import regression_metrics, evaluate_multioutput_model
 
 mlflow.set_tracking_uri(
     os.environ.get("MLFLOW_TRACKING_URI", "http://localhost:5000")
@@ -71,28 +71,17 @@ def create_model_assets(
 
                 test_pred = model.predict(X_test)
 
-                train_metrics = regression_metrics(
+                train_metrics = evaluate_multioutput_model(
                     y_train,
                     train_pred,
                 )
 
-                test_metrics = regression_metrics(
+                test_metrics = evaluate_multioutput_model(
                     y_test,
                     test_pred,
                 )
 
-                context.add_output_metadata(
-                    {
-                        "model": _model_name,
-                        "train_r2": train_metrics["r2"],
-                        "test_r2": test_metrics["r2"],
-                        "train_rmse": train_metrics["rmse"],
-                        "test_rmse": test_metrics["rmse"],
-                        "n_features": X_train.shape[1],
-                        "train_rows": len(X_train),
-                        "test_rows": len(X_test),
-                    }
-                )
+                mlflow.log_dict(model_cfg, "experiment_config.json")
 
                 result = {
                     "model": model,
@@ -108,6 +97,8 @@ def create_model_assets(
                         {"mlflow_run_id": run.info.run_id}
                     )
                     result["_mlflow_run_id"] = run.info.run_id
+                    mlflow.log_metrics(train_metrics)
+                    mlflow.log_metrics(test_metrics)
 
                 return result
 
