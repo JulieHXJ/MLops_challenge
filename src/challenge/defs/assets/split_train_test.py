@@ -5,6 +5,7 @@ import pandas as pd
 from sklearn.model_selection import train_test_split
 
 from challenge.defs.utils.metadata_helper import metadata_extractor
+from challenge.defs.utils.config import TARGETS
 
 
 @dg.multi_asset(
@@ -16,11 +17,11 @@ from challenge.defs.utils.metadata_helper import metadata_extractor
 )
 def split_train_test(
     context: dg.AssetExecutionContext,
-    add_graph_features: pd.DataFrame,
+    added_graph_features: pd.DataFrame,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Split the data into training and testing sets."""
-    data = add_graph_features.copy()
-    data = data.dropna(axis=0)
+    data = added_graph_features.copy()
+    data = data.dropna(subset=TARGETS)
     data = data.fillna(0)
     train_df, test_df = train_test_split(data, test_size=0.2, random_state=42)
 

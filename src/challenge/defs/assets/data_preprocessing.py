@@ -12,7 +12,7 @@ from challenge.defs.utils.config import (
     QUALITY_FLAG_FILTERS,
     SEQUENCE_PAIR_COUNT_FILTERS,
 )
-from challenge.defs.utils.filltering_helper import filter_material_data
+from challenge.defs.utils.data_preprocessing_helper import filter_material_data
 from challenge.defs.utils.metadata_helper import metadata_extractor
 
 load_dotenv()
@@ -48,7 +48,7 @@ def ingested_data(context: dg.AssetExecutionContext) -> pd.DataFrame:
     return data
 
 
-@dg.asset(group_name="data", io_manager_key="lakefs_io_manager")
+@dg.asset(group_name="data", io_manager_key="io_manager")
 def filtered_data(
     context: dg.AssetExecutionContext, ingested_data: pd.DataFrame
 ) -> pd.DataFrame:

@@ -3,6 +3,8 @@
 import numpy as np
 import pandas as pd
 
+from challenge.defs.utils.config import SEQUENCE_COLUMNS
+
 
 class CurveFeatureExtractor:
     """Feature extractor for f017 and f090 curve columns."""
@@ -45,6 +47,7 @@ class CurveFeatureExtractor:
 
         Focus: trend + knee location + transition region
         """
+
         feats = self.compute_common_features(x, y)
 
         # --- knee location (approx via curvature) ---
@@ -129,5 +132,6 @@ class CurveFeatureExtractor:
 
         f017_df = pd.DataFrame(f017_features).add_prefix("f017_")
         f090_df = pd.DataFrame(f090_features).add_prefix("f090_")
+
 
         return pd.concat([df.reset_index(drop=True), f017_df, f090_df], axis=1)
