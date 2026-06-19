@@ -27,6 +27,13 @@ def create_model_assets(
     experiment_cfg: dict,
 ):
     """Create Model Assets."""
+
+
+    mlflow.set_tracking_uri(
+        os.environ.get("MLFLOW_TRACKING_URI", "http://localhost:5000")
+    )
+    mlflow.set_experiment("Model Training and Evaluation")
+    mlflow.autolog()
     assets = []
 
     for model_name, model_cfg in experiment_cfg.items():

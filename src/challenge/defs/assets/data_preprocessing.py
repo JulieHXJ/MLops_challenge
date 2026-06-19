@@ -62,15 +62,44 @@ def filtered_data(
     f012 is added as a configurable flag。
 
     Drop columns having 35% + null values (f014, f059)
-    Drop rows with null values for f017 and f069
+    Drop rows with null values for f017 and f067
 
     Drop duplicate rows!!
+    drop f017 with y_value >= 1.0
     """
+    data = ingested_data.drop(
+        columns=["f052", "f088", "f005"],
+        errors="ignore",
+    ).copy()
+
+
     filtered_df, metadata = filter_material_data(
-        ingested_data,
+        data,
         mandatory_filters=MANDATORY_FILTERS,
         quality_flag_filters=QUALITY_FLAG_FILTERS,
         sequence_pair_count_filters=SEQUENCE_PAIR_COUNT_FILTERS,
+    )
+
+    before_f017_filter = len(filtered_df)
+
+    f017_y_above_1 = filtered_df["f017"].apply(
+        lambda s: any(
+            float(pair.split(",")[1]) >= 1.0
+            for pair in str(s).split(";")
+            if pair.strip()
+        )
+    )
+
+    filtered_df = filtered_df.loc[~f017_y_above_1].copy()
+
+    f017_y_above_1_removed = before_f017_filter - len(filtered_df)
+
+    metadata.update(
+        {
+            "rows_before_f017_y_filter": before_f017_filter,
+            "f017_y_above_1_removed": f017_y_above_1_removed,
+            "rows_after_f017_y_filter": len(filtered_df),
+        }
     )
 
     context.add_output_metadata(metadata)

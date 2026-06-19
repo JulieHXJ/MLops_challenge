@@ -8,16 +8,6 @@ from challenge.defs.utils.metadata_helper import metadata_extractor
 
 DROP_COLUMNS = TARGETS + ["source_file", "flag_f012"]
 
-# def _split_data_range(data: pd.DataFrame) -> pd.DataFrame:
-#     """Split the range data in separate columns and convert to numeric."""
-#     for col in RANGE_COLUMNS:
-#         data[[f"{col}_low", f"{col}_high"]] = (
-#             data[col].str.split("-", expand=True).astype(float)
-#         )
-
-#     data.drop(columns=RANGE_COLUMNS, inplace=True)
-#     return data
-
 def split_range_columns(df: pd.DataFrame) -> pd.DataFrame:
     """
     split ranged features f008 & f054 into low & high numeric features
@@ -50,14 +40,12 @@ def filter_material_data(
     f012 is added as a configurable flag。
 
     Drop columns having 35% + null values (f014, f059)
+
     Drop rows with null values for f017 and f067
 
     Drop duplicate rows!!
     """
-    data = df.drop(
-        columns=["f052", "f088", "f005"],
-        errors="ignore",
-    ).copy()
+    data = df.copy()
 
     # --------------------------------------------------
     # Mandatory filters
@@ -159,13 +147,13 @@ def filter_material_data(
     return filtered, metadata
 
 
-def build_feature_matrix(df: pd.DataFrame) -> pd.DataFrame:
-    data = split_range_columns(df)
+# def build_feature_matrix(df: pd.DataFrame) -> pd.DataFrame:
+#     data = split_range_columns(df)
 
-    extractor = CurveFeatureExtractor()
-    data = extractor.transform(data)
+#     extractor = CurveFeatureExtractor()
+#     data = extractor.transform(data)
 
-    data = data.drop(columns=SEQUENCE_COLUMNS, errors="ignore")
-    data = data.drop(columns=DROP_COLUMNS, errors="ignore")
+#     data = data.drop(columns=SEQUENCE_COLUMNS, errors="ignore")
+#     data = data.drop(columns=DROP_COLUMNS, errors="ignore")
 
-    return data
+#     return data

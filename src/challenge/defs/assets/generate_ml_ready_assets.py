@@ -12,15 +12,14 @@ from challenge.defs.utils.transformation_helper import (
     transform_features,
 )
 
-mlflow.set_tracking_uri(
-    os.environ.get("MLFLOW_TRACKING_URI", "http://localhost:5000")
-)
-mlflow.set_experiment("Data Preparation")
-mlflow.autolog()
-
-
 def generate_ml_ready_assets(experiment_cfg: dict):
     """Generate ML Ready Assets."""
+    mlflow.set_tracking_uri(
+        os.environ.get("MLFLOW_TRACKING_URI", "http://localhost:5000")
+    )
+    mlflow.set_experiment("Data Preparation")
+    mlflow.autolog()
+    
     assets = []
 
     for model_name, model_cfg in experiment_cfg.items():
