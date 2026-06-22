@@ -11,6 +11,10 @@ from challenge.defs.utils.config import experiment
 from challenge.defs.utils.model_eval_helper import cross_validate_multioutput_model
 from challenge.defs.utils.transformation_helper import fit_transform_features
 
+from sklearn.ensemble import ExtraTreesRegressor
+from sklearn.linear_model import ElasticNet, Ridge
+from catboost import CatBoostRegressor
+
 mlflow.set_tracking_uri(
     os.environ.get("MLFLOW_TRACKING_URI", "http://localhost:5000")
 )
@@ -21,8 +25,19 @@ mlflow.autolog()
 MODEL_REGISTRY = {
     "multiout_xgboost": XGBRegressor,
     "multiout_random_forest": RandomForestRegressor,
+    "multiout_ridge": Ridge,
+    "multiout_elastic_net": ElasticNet,
+    "multiout_extra_trees": ExtraTreesRegressor,
+    "multiout_catboost": CatBoostRegressor,
+    "xgb_numeric_baseline": XGBRegressor,
+    "xgb_graph_only": XGBRegressor,
+    "xgb_all_engineered": XGBRegressor
 }
 
+NON_ESTIMATOR_PARAMS = {
+    "scaler_name",
+    "multioutput_wrapper",
+}
 
 def create_model_assets(
     experiment_cfg: dict,

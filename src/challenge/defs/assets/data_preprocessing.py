@@ -18,7 +18,7 @@ from challenge.defs.utils.metadata_helper import metadata_extractor
 load_dotenv()
 
 
-@dg.asset(group_name="data", io_manager_key="io_manager")
+@dg.asset(group_name="data_preprocessing", io_manager_key="io_manager")
 def ingested_data(context: dg.AssetExecutionContext) -> pd.DataFrame:
     """Ingests data from CSV files and returns a consolidated DataFrame.
 
@@ -48,7 +48,7 @@ def ingested_data(context: dg.AssetExecutionContext) -> pd.DataFrame:
     return data
 
 
-@dg.asset(group_name="data", io_manager_key="io_manager")
+@dg.asset(group_name="data_preprocessing", io_manager_key="io_manager")
 def filtered_data(
     context: dg.AssetExecutionContext, ingested_data: pd.DataFrame
 ) -> pd.DataFrame:

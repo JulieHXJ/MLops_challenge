@@ -15,7 +15,7 @@ from challenge.defs.utils.transformation_helper import (
 mlflow.set_tracking_uri(
     os.environ.get("MLFLOW_TRACKING_URI", "http://localhost:5000")
 )
-mlflow.set_experiment("Data Preparation")
+
 mlflow.autolog()
 
 
@@ -29,7 +29,7 @@ def generate_ml_ready_assets(experiment_cfg: dict):
 
         @dg.asset(
             name=f"{model_name}_ml_ready_dataset",
-            group_name="model_train_eval",
+            group_name="selected_feature_dataset",
             ins={
                 "added_graph_features": dg.AssetIn("added_graph_features"),
             },
