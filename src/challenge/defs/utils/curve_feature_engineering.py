@@ -3,8 +3,6 @@
 import numpy as np
 import pandas as pd
 
-from challenge.defs.utils.config import SEQUENCE_COLUMNS
-
 
 class CurveFeatureExtractor:
     """Feature extractor for f017 and f090 curve columns."""

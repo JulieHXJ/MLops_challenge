@@ -35,10 +35,7 @@ class LakeFSCSVIOManager(dg.IOManager):
         )
 
     def _get_branch(self, context: Any) -> str:
-        """Resolve the branch from partition, metadata,.
-
-        or fallback to default.
-        """
+        """Resolve the branch from partition, metadata or fallback to default."""
         config = get_lakefs_config()
 
         # Check partitions first
