@@ -232,7 +232,9 @@ class LakeFSCSVIOManager(dg.IOManager):
                     return joblib.load(f)
 
         try:
-            files = fs.ls(dir_uri)
+            print(f"DEBUG: Trying to load dict from {dir_uri}/")
+            files = fs.ls(dir_uri + "/")
+            print(f"DEBUG: ls result: {files}")
             if files:
                 result = {}
                 config = get_lakefs_config()
@@ -258,10 +260,12 @@ class LakeFSCSVIOManager(dg.IOManager):
                             f"lakefs://{config['repo']}/{branch}/{clean_path}"
                         )
 
+                    print(f"DEBUG: Loading file {full_uri}")
                     result[k] = _read_obj(full_uri, ext)
                 if result:
                     return result
-        except Exception:
+        except Exception as e:
+            print(f"DEBUG: ls exception: {e}")
             pass
 
         csv_uri = self._get_lakefs_uri(context, ext="csv")
