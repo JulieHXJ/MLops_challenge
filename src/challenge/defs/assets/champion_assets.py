@@ -11,7 +11,7 @@ def create_champion_assets(experiment_cfg: dict):
 
     @dg.asset(
         name="champion_selector",
-        group_name="model_train_eval",
+        group_name="target_wise_champions",
         ins={
             f"{mn}_model": dg.AssetIn(f"{mn}_model_metrics")
             for mn in model_names
@@ -21,7 +21,6 @@ def create_champion_assets(experiment_cfg: dict):
     def champion_selector(context: dg.AssetExecutionContext, **model_assets):
         """Compare all models per target, crown champion per target."""
         client = MlflowClient()
-        print(f"model assets: {model_assets}")
 
         # Build experiment_results list from all model asset outputs
         experiment_results = []
