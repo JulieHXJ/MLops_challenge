@@ -104,30 +104,6 @@ def create_model_assets(
 
         assets.append(train_model)
 
-        @dg.asset(
-            name=f"{model_name}_model_metrics",
-            group_name="model_train_eval",
-            ins={
-                "model_result": dg.AssetIn(
-                    f"{model_name}_model",
-                    metadata={"lakefs_branch": model_name},
-                )
-            },
-            io_manager_key="lakefs_io_manager",
-            metadata={"lakefs_branch": model_name},
-        )
-        def model_metrics(context: dg.AssetExecutionContext, model_result):
-            cv_metrics = model_result.get("cv_metrics", {})
-            feature_names = model_result.get("feature_names", [])
-            
-            metadata = dict(cv_metrics)
-            metadata["feature_names"] = dg.MetadataValue.json(feature_names)
-            
-            context.add_output_metadata(metadata)
-            return {"cv_metrics": cv_metrics, "feature_names": feature_names}
-
-        assets.append(model_metrics)
-
     return assets
 
 
