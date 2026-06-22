@@ -35,10 +35,7 @@ class LakeFSCSVIOManager(dg.IOManager):
         )
 
     def _get_branch(self, context: Any) -> str:
-        """Resolve the branch from partition, metadata,.
-
-        or fallback to default.
-        """
+        """Resolve the branch from partition, metadata or fallback to default."""
         config = get_lakefs_config()
 
         # Check partitions first
@@ -104,7 +101,7 @@ class LakeFSCSVIOManager(dg.IOManager):
         
         mlflow_run_id = None
         if is_dict and "_mlflow_run_id" in obj:
-            mlflow_run_id = obj.pop("_mlflow_run_id")
+            mlflow_run_id = obj.get("_mlflow_run_id")
             
         obj_type = (
             "dict"
