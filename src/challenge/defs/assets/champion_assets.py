@@ -13,7 +13,7 @@ def create_champion_assets(experiment_cfg: dict):
         name="champion_selector",
         group_name="model_train_eval",
         ins={
-            f"{mn}_model": dg.AssetIn(f"{mn}_model")
+            f"{mn}_model": dg.AssetIn(f"{mn}_model_metrics")
             for mn in model_names
         },
         io_manager_key="lakefs_io_manager"
