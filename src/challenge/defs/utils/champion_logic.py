@@ -114,12 +114,18 @@ def update_champions(
                 client, target, challenger_model, challenger_rmse, challenger_run_id, prior
             )
 
+        current_rmse = challenger_rmse if status != "defended" else prior["rmse"]
+        prior_rmse = prior["rmse"] if prior else None
+        pct_change = ((current_rmse - prior_rmse) / prior_rmse * 100) if prior_rmse else None
+
         champion_report[target] = {
             "model_name": challenger_model if status != "defended" else prior["model_name"],
-            "rmse": challenger_rmse if status != "defended" else prior["rmse"],
+            "rmse": current_rmse,
             "status": status,
             "challenger_model": challenger_model,
             "challenger_rmse": challenger_rmse,
+            "prior_rmse": prior_rmse,
+            "pct_change": pct_change,
         }
 
         print(
@@ -175,3 +181,10 @@ def _log_challenger(
         })
         mlflow.log_metric("rmse", rmse)
         mlflow.log_metric("rmse_delta", rmse - champion["rmse"])  # positive = worse than champion
+
+
+def format_meta(info):
+    base = f"{info['model_name']} (rmse={info['rmse']:.4f})"
+    if info.get('pct_change') is not None:
+        base += f" [change: {info['pct_change']:+.2f}%]"
+    return f"{base} [{info['status']}]"

@@ -150,7 +150,7 @@ class LakeFSCSVIOManager(dg.IOManager):
                     uri_promote = uri.replace(f"/{branch}/", f"/{promote_to}/")
                     _write_obj(v, uri_promote)
 
-            with concurrent.futures.ThreadPoolExecutor(max_workers=min(10, len(obj))) as executor:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=10) as executor:
                 futures = [executor.submit(_write_key, k, v) for k, v in obj.items()]
                 for fut in concurrent.futures.as_completed(futures):
                     fut.result() # raise exceptions if any

@@ -1,9 +1,8 @@
 # champion_assets.py
 import dagster as dg
 from mlflow.tracking import MlflowClient
-from challenge.defs.utils.champion_logic import update_champions
+from challenge.defs.utils.champion_logic import update_champions, format_meta
 from challenge.defs.utils.config import experiment
-
 
 def create_champion_assets(experiment_cfg: dict):
     model_names = list(experiment_cfg.keys())
@@ -59,7 +58,7 @@ def create_champion_assets(experiment_cfg: dict):
 
         # Build experiment_results list concurrently
         experiment_results = []
-        with concurrent.futures.ThreadPoolExecutor(max_workers=20) as executor:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=10) as executor:
             future_to_mn = {executor.submit(fetch_metrics, mn): mn for mn in model_names}
             for fut in concurrent.futures.as_completed(future_to_mn):
                 mn = future_to_mn[fut]
@@ -80,7 +79,7 @@ def create_champion_assets(experiment_cfg: dict):
 
         # Surface champion report in Dagster asset metadata
         context.add_output_metadata({
-            target: f"{info['model_name']} (rmse={info['rmse']:.4f}) [{info['status']}]"
+            target: format_meta(info)
             for target, info in champion_report.items()
         })
 
