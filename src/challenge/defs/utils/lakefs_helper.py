@@ -10,6 +10,19 @@ from dotenv import find_dotenv, load_dotenv
 from lakefs.client import Client
 from lakefs.exceptions import BadRequestException
 
+_cached_client = None
+
+def get_lakefs_client() -> Client:
+    global _cached_client
+    if _cached_client is None:
+        config = get_lakefs_config()
+        _cached_client = Client(
+            host=config["endpoint"],
+            username=config["access_key_id"],
+            password=config["secret_access_key"],
+        )
+    return _cached_client
+
 
 def get_lakefs_config() -> dict:
     """Read lakeFS configuration from environment variables."""
@@ -34,11 +47,7 @@ def get_lakefs_config() -> dict:
 def ensure_lakefs_branch(branch: str, source_branch: str | None = None) -> None:
     """Ensure a lakeFS branch exists, creating it from a source if not."""
     config = get_lakefs_config()
-    client = Client(
-        host=config["endpoint"],
-        username=config["access_key_id"],
-        password=config["secret_access_key"],
-    )
+    client = get_lakefs_client()
     if source_branch is None:
         source_branch = config["branch"]
 
@@ -61,11 +70,7 @@ def commit_lakefs_branch(
     config = get_lakefs_config()
     target_branch = branch or config["branch"]
 
-    client = Client(
-        host=config["endpoint"],
-        username=config["access_key_id"],
-        password=config["secret_access_key"],
-    )
+    client = get_lakefs_client()
 
     try:
         commit = (
@@ -87,11 +92,7 @@ def get_lakefs_branch_head(branch: str | None = None) -> str | None:
     config = get_lakefs_config()
     target_branch = branch or config["branch"]
 
-    client = Client(
-        host=config["endpoint"],
-        username=config["access_key_id"],
-        password=config["secret_access_key"],
-    )
+    client = get_lakefs_client()
 
     try:
         commit = (

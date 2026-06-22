@@ -88,7 +88,7 @@ class FeatureGroups:
         "f026",
         "f029",
         "f033",
-        "f036",
+        # "f036",
         "f047",
         "f049",
         "f062",
@@ -176,16 +176,12 @@ MODEL_PARAMS = {
     "ridge": {
         "alpha": 1.0,
         "random_state": RANDOM_STATE,
-        "scaler_name": "standard",
-        "multioutput_wrapper": False,
     },
     "elastic_net": {
         "alpha": 0.1,
         "l1_ratio": 0.5,
         "max_iter": 10000,
         "random_state": RANDOM_STATE,
-        "scaler_name": "standard",
-        "multioutput_wrapper": False,
     },
     "extra_trees": {
         "n_estimators": 500,
@@ -193,8 +189,6 @@ MODEL_PARAMS = {
         "min_samples_leaf": 2,
         "random_state": RANDOM_STATE,
         "n_jobs": -1,
-        "scaler_name": None,
-        "multioutput_wrapper": False,
     },
     "xgboost": {
         "n_estimators": 300,
@@ -205,7 +199,6 @@ MODEL_PARAMS = {
         "objective": "reg:squarederror",
         "random_state": RANDOM_STATE,
         "n_jobs": -1,
-        "scaler_name": None,
         "multioutput_wrapper": True,
     },
     "catboost": {
@@ -217,10 +210,41 @@ MODEL_PARAMS = {
         "random_seed": RANDOM_STATE,
         "verbose": False,
         "allow_writing_files": False,
-        "scaler_name": None,
-        "multioutput_wrapper": False,
     },
+    "random_forest": {
+        "n_estimators": 200,
+        "max_depth": None,
+        "random_state": RANDOM_STATE,
+        "n_jobs": -1,
+    },
+    "linear_regression": {},
 }
+
+# different_dataset = ["all_engineered", "graph_only", "numeric_baseline"]
+different_dataset = ["numeric_plus_f017", "numeric_plus_f090"]
+# different_dataset = ["all_engineered", "graph_only", "numeric_baseline"] # , ["all_engineered", "graph_only", "numeric_baseline", "numeric_plus_f017", "numeric_plus_f090"]
+
+def experiment_create(model_names: list):
+    experiments = {}
+    for dataset_name in different_dataset:
+        for model_name in model_names:
+            experiments[f"{model_name}_{dataset_name}"] = {
+                "model": model_name,
+                "feature_set": dataset_name,
+                "features": FEATURE_SETS[dataset_name],
+                "targets": TARGETS,
+                "params": MODEL_PARAMS[model_name],
+                "transformation": {
+                    "standard": FEATURE_SETS[dataset_name],
+                    "minmax": [],
+                },
+            }
+    return experiments
+
+models_list = ["catboost", "xgboost", "random_forest",] # "ridge", "elastic_net", "extra_trees", "linear_regression"]
+
+experiment = experiment_create(models_list)
+
 
 # def get_model_params(model_name: str) -> dict:
 #     """Return a copy of model parameters."""
@@ -283,38 +307,63 @@ EXPERIMENT_SPECS = {
     },
 }
 
-experiment = {
-    "xgb_numeric_baseline": {
-        "model": "xgboost",
-        "feature_set": "numeric_baseline",
-        "features": FEATURE_SETS["numeric_baseline"],
-        "targets": TARGETS,
-        "params": params["xgboost"],
-        "transformation": {
-            "standard": FEATURE_SETS["numeric_baseline"],
-            "minmax": [],
-        },
-    },
-    "xgb_graph_only": {
-        "model": "xgboost",
-        "feature_set": "graph_only",
-        "features": FEATURE_SETS["graph_only"],
-        "targets": TARGETS,
-        "params": params["xgboost"],
-        "transformation": {
-            "standard": FEATURE_SETS["graph_only"],
-            "minmax": [],
-        },
-    },
-    "xgb_all_engineered": {
-        "model": "xgboost",
-        "feature_set": "all_engineered",
-        "features": FEATURE_SETS["all_engineered"],
-        "targets": TARGETS,
-        "params": params["xgboost"],
-        "transformation": {
-            "standard": FEATURE_SETS["all_engineered"],
-            "minmax": [],
-        },
-    },
-}
+# experiment = {
+#     "xgb_numeric_baseline": {
+#         "model": "xgboost",
+#         "feature_set": "numeric_baseline",
+#         "features": FEATURE_SETS["numeric_baseline"],
+#         "targets": TARGETS,
+#         "params": MODEL_PARAMS["xgboost"],
+#         "transformation": {
+#             "standard": FEATURE_SETS["numeric_baseline"],
+#             "minmax": [],
+#         },
+#     },
+#     "xgb_graph_only": {
+#         "model": "xgboost",
+#         "feature_set": "graph_only",
+#         "features": FEATURE_SETS["graph_only"],
+#         "targets": TARGETS,
+#         "params": MODEL_PARAMS["xgboost"],
+#         "transformation": {
+#             "standard": FEATURE_SETS["graph_only"],
+#             "minmax": [],
+#         },
+#     },
+#     "xgb_all_engineered": {
+#         "model": "xgboost",
+#         "feature_set": "all_engineered",
+#         "features": FEATURE_SETS["all_engineered"],
+#         "targets": TARGETS,
+#         "params": MODEL_PARAMS["xgboost"],
+#         "transformation": {
+#             "standard": FEATURE_SETS["all_engineered"],
+#             "minmax": [],
+#         },
+#     },
+#     "catboost_all_engineered": {
+#         "model": "catboost",
+#         "feature_set": "all_engineered",
+#         "features": FEATURE_SETS["all_engineered"],
+#         "targets": TARGETS,
+#         "params": MODEL_PARAMS["catboost"],
+#         "transformation": {
+#             "standard": FEATURE_SETS["all_engineered"],
+#             "minmax": [],
+#         },
+#     },
+#     "catboost_graph_only": {
+#         "model": "catboost",
+#         "feature_set": "graph_only",
+#         "features": FEATURE_SETS["graph_only"],
+#         "targets": TARGETS,
+#         "params": MODEL_PARAMS["catboost"],
+#         "transformation": {
+#             "standard": FEATURE_SETS["graph_only"],
+#             "minmax": [],
+#         },
+#     },
+
+# }
+
+
