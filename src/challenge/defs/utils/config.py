@@ -88,7 +88,7 @@ class FeatureGroups:
         "f026",
         "f029",
         "f033",
-        "f036",
+        # "f036",
         "f047",
         "f049",
         "f062",
@@ -222,6 +222,7 @@ MODEL_PARAMS = {
 
 # different_dataset = ["all_engineered", "graph_only", "numeric_baseline"]
 different_dataset = ["numeric_plus_f017", "numeric_plus_f090"]
+# different_dataset = ["all_engineered", "graph_only", "numeric_baseline"] # , ["all_engineered", "graph_only", "numeric_baseline", "numeric_plus_f017", "numeric_plus_f090"]
 
 def experiment_create(model_names: list):
     experiments = {}
@@ -240,7 +241,7 @@ def experiment_create(model_names: list):
             }
     return experiments
 
-models_list = ["catboost", "xgboost", "random_forest", "ridge", "elastic_net", "extra_trees", "linear_regression"]
+models_list = ["catboost", "xgboost", "random_forest",] # "ridge", "elastic_net", "extra_trees", "linear_regression"]
 
 experiment = experiment_create(models_list)
 
