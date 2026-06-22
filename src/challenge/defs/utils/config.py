@@ -220,8 +220,8 @@ MODEL_PARAMS = {
     "linear_regression": {},
 }
 
-different_dataset = ["all_engineered", "graph_only", "numeric_baseline"]
-
+# different_dataset = ["all_engineered", "graph_only", "numeric_baseline"]
+different_dataset = ["numeric_plus_f017", "numeric_plus_f090"]
 
 def experiment_create(model_names: list):
     experiments = {}
