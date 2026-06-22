@@ -92,19 +92,29 @@ class LakeFSCSVIOManager(dg.IOManager):
         """Write an output to lakeFS and commit the branch."""
         branch = self._get_branch(context)
 
+        promote_to = None
+        if hasattr(context, "metadata") and context.metadata and "promote_to" in context.metadata:
+            promote_to = context.metadata["promote_to"]
+        elif getattr(context, "definition_metadata", None) and "promote_to" in context.definition_metadata:
+            promote_to = context.definition_metadata["promote_to"]
+
         # If writing to a non-default branch, ensure it exists!
         default_branch = get_lakefs_config()["branch"]
         if branch != default_branch:
             from challenge.defs.utils.lakefs_helper import ensure_lakefs_branch
 
             ensure_lakefs_branch(branch, source_branch=default_branch)
+            
+        if promote_to and promote_to != default_branch:
+            from challenge.defs.utils.lakefs_helper import ensure_lakefs_branch
+            ensure_lakefs_branch(promote_to, source_branch=default_branch)
 
         is_df = isinstance(obj, pd.DataFrame)
         is_dict = isinstance(obj, dict)
         
         mlflow_run_id = None
         if is_dict and "_mlflow_run_id" in obj:
-            mlflow_run_id = obj.pop("_mlflow_run_id")
+            mlflow_run_id = obj.get("_mlflow_run_id")
             
         obj_type = (
             "dict"
@@ -133,11 +143,17 @@ class LakeFSCSVIOManager(dg.IOManager):
                 )
                 uri = self._get_lakefs_uri(context, ext=ext, key=k)
                 _write_obj(v, uri)
+                if promote_to:
+                    uri_promote = uri.replace(f"/{branch}/", f"/{promote_to}/")
+                    _write_obj(v, uri_promote)
             lakefs_uri = self._get_lakefs_uri(context, ext="")[:-1]
         else:
             ext = "csv" if is_df else "joblib"
             lakefs_uri = self._get_lakefs_uri(context, ext=ext)
             _write_obj(obj, lakefs_uri)
+            if promote_to:
+                uri_promote = lakefs_uri.replace(f"/{branch}/", f"/{promote_to}/")
+                _write_obj(obj, uri_promote)
 
         commit_id = None
         committed = False
@@ -182,6 +198,13 @@ class LakeFSCSVIOManager(dg.IOManager):
                 metadata=commit_metadata,
                 branch=branch,
             )
+            
+            if promote_to:
+                commit_lakefs_branch(
+                    message=f"Promoted asset {context.asset_key.to_user_string()} to {promote_to}",
+                    metadata=commit_metadata,
+                    branch=promote_to,
+                )
             committed = commit_id is not None
             metadata["committed"] = committed
             

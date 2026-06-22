@@ -23,7 +23,10 @@ def create_model_metrics_assets(
                 )
             },
             io_manager_key="lakefs_io_manager",
-            metadata={"lakefs_branch": model_name},
+            metadata={
+                "lakefs_branch": model_name,
+                "promote_to": "dev"
+            },
         )
         def model_metrics(context: dg.AssetExecutionContext, model_result):
             cv_metrics = model_result.get("cv_metrics", {})
@@ -33,7 +36,7 @@ def create_model_metrics_assets(
             metadata["feature_names"] = dg.MetadataValue.json(feature_names)
             
             context.add_output_metadata(metadata)
-            return {"cv_metrics": cv_metrics, "feature_names": feature_names}
+            return model_result
 
         assets.append(model_metrics)
 
