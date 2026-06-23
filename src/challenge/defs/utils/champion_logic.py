@@ -157,15 +157,19 @@ def update_champions(
                     print(f"Warning: could not load champions: {e}")
 
             source_uri = f"lakefs://{config['repo']}/{ref}/processed/{champion_mn}_model_metrics/model.joblib"
+            features_uri = f"lakefs://{config['repo']}/{ref}/processed/{champion_mn}_model_metrics/feature_names.joblib"
             
             try:
                 with lakefs_fs.open(source_uri, "rb") as f:
                     model_obj = joblib.load(f)
+                    
+                with lakefs_fs.open(features_uri, "rb") as f:
+                    features_obj = joblib.load(f)
                          
-                model_key = f"{target}"
-                output_dict[model_key] = model_obj
+                output_dict[f"{target}"] = model_obj
+                output_dict[f"{target}_features"] = features_obj
             except Exception as e:
-                print(f"Failed to read champion model for {target} at ref {ref}: {e}")
+                print(f"Failed to read champion model/features for {target} at ref {ref}: {e}")
     return output_dict
 
 
