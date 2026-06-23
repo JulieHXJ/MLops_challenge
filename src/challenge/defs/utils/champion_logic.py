@@ -11,6 +11,9 @@ def _rmse_key(target: str) -> str:
     """Consistent metric key for per-target CV RMSE."""
     return f"cv_rmse_{target}_mean"
 
+def _r2_key(target: str) -> str:
+    """Consistent metric key for per-target CV R2."""
+    return f"cv_r2_{target}_mean"
 
 def load_champions(client: MlflowClient) -> dict[str, dict]:
     """
@@ -21,6 +24,7 @@ def load_champions(client: MlflowClient) -> dict[str, dict]:
             target_name: {
                 "model_name": str,
                 "rmse": float,
+                "r2": float,
                 "run_id": str,
             },
             ...
@@ -45,6 +49,7 @@ def load_champions(client: MlflowClient) -> dict[str, dict]:
                 champions[target] = {
                     "model_name": run.data.tags["model_name"],
                     "rmse": float(run.data.metrics["rmse"]),
+                    "r2": float(run.data.metrics.get("r2", float("nan"))),
                     "run_id": run.info.run_id,
                 }
 
@@ -63,6 +68,8 @@ def update_champions(
     For each target, find the best model in this experiment,
     compare to stored champion, promote if better.
 
+     R2 is tracked alongside for reporting.
+
     Args:
         experiment_results: list of dicts, one per model, with keys:
             - model_name: str
@@ -78,15 +85,22 @@ def update_champions(
     current_champions = load_champions(client)
     champion_report = {}
 
+    for r in experiment_results:
+        r2_keys = {k: v for k, v in r["cv_metrics"].items() if "r2" in k}
+        print(f"[{r['model_name']}] r2 keys in cv_metrics: {r2_keys}")
+
     for target in targets:
         metric_key = _rmse_key(target)
+        r2_key = _r2_key(target)
 
         # Find best model for this target in current experiment
         best = min(
             experiment_results,
             key=lambda r: r["cv_metrics"].get(metric_key, float("inf")),
         )
+
         challenger_rmse = best["cv_metrics"].get(metric_key, float("inf"))
+        challenger_r2 = best["cv_metrics"].get(r2_key, float("nan"))
         challenger_model = best["model_name"]
         challenger_run_id = best["run_id"]
 
@@ -96,31 +110,34 @@ def update_champions(
             # No prior champion — crown immediately
             status = "no_prior_champion"
             _log_champion(
-                client, target, challenger_model, challenger_rmse, challenger_run_id
+                target, challenger_model, challenger_rmse, challenger_r2, challenger_run_id
             )
 
         elif challenger_rmse < prior["rmse"]:
             # Challenger wins — demote old champion, promote new
             status = "new_champion"
-            _demote_champion(client, prior["run_id"], target)
+            _demote_champion(client, prior["run_id"])
             _log_champion(
-                client, target, challenger_model, challenger_rmse, challenger_run_id
+                target, challenger_model, challenger_rmse, challenger_r2, challenger_run_id
             )
 
         else:
             # Champion holds
             status = "defended"
             _log_challenger(
-                client, target, challenger_model, challenger_rmse, challenger_run_id, prior
+                target, challenger_model, challenger_rmse, challenger_r2, challenger_run_id, prior
             )
 
+
         current_rmse = challenger_rmse if status != "defended" else prior["rmse"]
+        current_r2 = challenger_r2 if status != "defended" else prior["r2"]
         prior_rmse = prior["rmse"] if prior else None
         pct_change = ((current_rmse - prior_rmse) / prior_rmse * 100) if prior_rmse else None
 
         champion_report[target] = {
             "model_name": challenger_model if status != "defended" else prior["model_name"],
             "rmse": current_rmse,
+            "r2": current_r2,
             "status": status,
             "challenger_model": challenger_model,
             "challenger_rmse": challenger_rmse,
@@ -128,21 +145,14 @@ def update_champions(
             "pct_change": pct_change,
         }
 
-        print(
-            f"[{target}] {status.upper()} → "
-            f"champion: {champion_report[target]['model_name']} "
-            f"(rmse={champion_report[target]['rmse']:.4f})"
-            + (f" | challenger: {challenger_model} (rmse={challenger_rmse:.4f})" if status == "defended" else "")
-        )
-
     return champion_report
 
 
 def _log_champion(
-    client: MlflowClient,
     target: str,
     model_name: str,
     rmse: float,
+    r2: float,
     source_run_id: str,
 ):
     """Write a champion entry to the Champion Registry experiment."""
@@ -154,18 +164,19 @@ def _log_champion(
             "source_run_id": source_run_id,
         })
         mlflow.log_metric("rmse", rmse)
+        mlflow.log_metric("r2", r2)
 
 
-def _demote_champion(client: MlflowClient, run_id: str, target: str):
+def _demote_champion(client: MlflowClient, run_id: str):
     """Flip the role tag on the old champion run to 'former_champion'."""
     client.set_tag(run_id, "role", "former_champion")
 
 
 def _log_challenger(
-    client: MlflowClient,
     target: str,
     model_name: str,
     rmse: float,
+    r2: float,
     source_run_id: str,
     champion: dict,
 ):
@@ -181,10 +192,13 @@ def _log_challenger(
         })
         mlflow.log_metric("rmse", rmse)
         mlflow.log_metric("rmse_delta", rmse - champion["rmse"])  # positive = worse than champion
+        mlflow.log_metric("r2", r2)
+        mlflow.log_metric("r2_delta", r2 - champion["r2"])
 
 
 def format_meta(info):
-    base = f"{info['model_name']} (rmse={info['rmse']:.4f})"
-    if info.get('pct_change') is not None:
-        base += f" [change: {info['pct_change']:+.2f}%]"
+    r2_display = f"{info['r2']:.7f}" if isinstance(info["r2"], float) else "n/a"
+    base = f"{info['model_name']} (rmse={info['rmse']:.7f}, r2={r2_display})"
+    if info.get("pct_change") is not None:
+        base += f" [change: {info['pct_change']:+.5f}%]"
     return f"{base} [{info['status']}]"

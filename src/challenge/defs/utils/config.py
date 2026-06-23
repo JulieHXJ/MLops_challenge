@@ -184,16 +184,16 @@ MODEL_PARAMS = {
         "random_state": RANDOM_STATE,
     },
     "extra_trees": {
-        "n_estimators": 500,
-        "max_depth": None,
-        "min_samples_leaf": 2,
+        "n_estimators": 300,
+        "max_depth": 3,
+        "min_samples_leaf": 3,
         "random_state": RANDOM_STATE,
         "n_jobs": -1,
     },
     "xgboost": {
-        "n_estimators": 300,
+        "n_estimators": 1000,
         "learning_rate": 0.05,
-        "max_depth": 4,
+        "max_depth": 3,
         "subsample": 0.8,
         "colsample_bytree": 0.8,
         "objective": "reg:squarederror",
@@ -202,9 +202,9 @@ MODEL_PARAMS = {
         "multioutput_wrapper": True,
     },
     "catboost": {
-        "iterations": 500,
+        "iterations": 1500,
         "learning_rate": 0.05,
-        "depth": 6,
+        "depth": 4,
         "loss_function": "MultiRMSE",
         "eval_metric": "MultiRMSE",
         "random_seed": RANDOM_STATE,
@@ -212,12 +212,14 @@ MODEL_PARAMS = {
         "allow_writing_files": False,
     },
     "random_forest": {
-        "n_estimators": 200,
-        "max_depth": None,
+        "n_estimators": 1000,
+        "max_depth": 4,
         "random_state": RANDOM_STATE,
         "n_jobs": -1,
     },
-    "linear_regression": {},
+    "linear_regression": {
+
+    },
 }
 
 # different_dataset = ["all_engineered", "graph_only", "numeric_baseline"]
@@ -241,44 +243,9 @@ def experiment_create(model_names: list):
             }
     return experiments
 
-models_list = ["catboost", "xgboost", "random_forest",] # "ridge", "elastic_net", "extra_trees", "linear_regression"]
+models_list = ["catboost", "xgboost", "random_forest", "ridge", "elastic_net", "extra_trees", "linear_regression"]
 
 experiment = experiment_create(models_list)
-
-
-# def get_model_params(model_name: str) -> dict:
-#     """Return a copy of model parameters."""
-
-#     if model_name not in MODEL_PARAMS:
-#         raise ValueError(
-#             f"Unknown model: {model_name}. "
-#             f"Available models: {list(MODEL_PARAMS.keys())}"
-#         )
-
-#     return deepcopy(MODEL_PARAMS[model_name])
-
-
-# params: dict = {
-#     "random_forest": {
-#         "n_estimators": 200,
-#         "max_depth": None,
-#         "random_state": 42,
-#         "n_jobs": -1,
-#         "scaler_name": "standard",  # You can change this to "minmax" or None
-#     },
-#     "xgboost": {
-#         "n_estimators": 300,
-#         "learning_rate": 0.05,
-#         "max_depth": 6,
-#         "subsample": 0.8,
-#         "colsample_bytree": 0.8,
-#         "random_state": 42,
-#         "scaler_name": "standard",
-#     },
-#     "linear_regression": {
-#         "scaler_name": "standard",
-#     },
-# }
 
 # ==================================================
 # Experiments
@@ -306,64 +273,5 @@ EXPERIMENT_SPECS = {
         "feature_set": "all_engineered",
     },
 }
-
-# experiment = {
-#     "xgb_numeric_baseline": {
-#         "model": "xgboost",
-#         "feature_set": "numeric_baseline",
-#         "features": FEATURE_SETS["numeric_baseline"],
-#         "targets": TARGETS,
-#         "params": MODEL_PARAMS["xgboost"],
-#         "transformation": {
-#             "standard": FEATURE_SETS["numeric_baseline"],
-#             "minmax": [],
-#         },
-#     },
-#     "xgb_graph_only": {
-#         "model": "xgboost",
-#         "feature_set": "graph_only",
-#         "features": FEATURE_SETS["graph_only"],
-#         "targets": TARGETS,
-#         "params": MODEL_PARAMS["xgboost"],
-#         "transformation": {
-#             "standard": FEATURE_SETS["graph_only"],
-#             "minmax": [],
-#         },
-#     },
-#     "xgb_all_engineered": {
-#         "model": "xgboost",
-#         "feature_set": "all_engineered",
-#         "features": FEATURE_SETS["all_engineered"],
-#         "targets": TARGETS,
-#         "params": MODEL_PARAMS["xgboost"],
-#         "transformation": {
-#             "standard": FEATURE_SETS["all_engineered"],
-#             "minmax": [],
-#         },
-#     },
-#     "catboost_all_engineered": {
-#         "model": "catboost",
-#         "feature_set": "all_engineered",
-#         "features": FEATURE_SETS["all_engineered"],
-#         "targets": TARGETS,
-#         "params": MODEL_PARAMS["catboost"],
-#         "transformation": {
-#             "standard": FEATURE_SETS["all_engineered"],
-#             "minmax": [],
-#         },
-#     },
-#     "catboost_graph_only": {
-#         "model": "catboost",
-#         "feature_set": "graph_only",
-#         "features": FEATURE_SETS["graph_only"],
-#         "targets": TARGETS,
-#         "params": MODEL_PARAMS["catboost"],
-#         "transformation": {
-#             "standard": FEATURE_SETS["graph_only"],
-#             "minmax": [],
-#         },
-#     },
-
-# }
 
 
