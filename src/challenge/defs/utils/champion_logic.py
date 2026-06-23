@@ -7,23 +7,26 @@ import joblib
 from lakefs_spec import LakeFSFileSystem
 
 
+
+
 CHAMPION_EXPERIMENT = "Champion Registry"
 
 # Add improvement threshold to prevent CV noise from changing champions.
 MIN_REL_IMPROVEMENT = 0.005  # 0.5%
 MIN_ABS_IMPROVEMENT = 1e-8
+PRIMARY_METRIC = "nrmse"
 
 
 
 def is_better(new_rmse: float, old_rmse: float) -> bool:
-    new_rmse = _safe_float(new_rmse)
-    old_rmse = _safe_float(old_rmse)
+    new_score = _safe_float(new_score)
+    old_score = _safe_float(old_score)
 
-    if new_rmse is None or old_rmse is None:
+    if new_score is None or old_score is None:
         return False
 
-    abs_improvement = old_rmse - new_rmse
-    rel_improvement = abs_improvement / max(abs(old_rmse), 1e-12)
+    abs_improvement = old_score - new_score
+    rel_improvement = abs_improvement / max(abs(old_score), 1e-12)
 
     return (
         abs_improvement > MIN_ABS_IMPROVEMENT
@@ -77,6 +80,9 @@ def _log_metrics_clean(metrics: dict):
         if value is not None:
             mlflow.log_metric(key, value)
 
+def _r2_key(target: str) -> str:
+    """Consistent metric key for per-target CV R2."""
+    return f"cv_r2_{target}_mean"
 
 def load_champions(client: MlflowClient) -> dict[str, dict]:
     """
@@ -119,24 +125,25 @@ def load_champions(client: MlflowClient) -> dict[str, dict]:
             if not target or target in champions:
                 continue
 
-            rmse = _safe_float(run.data.metrics.get("rmse"))
+            nrmse = _safe_float(run.data.metrics.get("nrmse"))
 
-            if rmse is None:
+            if nrmse is None:
                 continue
+                
+            champions[target] = {
+                "model_name": run.data.tags.get("model_name"),
+                "nrmse": nrmse,
+                "nrmse_std": _safe_float(run.data.metrics.get("nrmse_std")),
+                "rmse": _safe_float(run.data.metrics.get("rmse")),
+                "rmse_std": _safe_float(run.data.metrics.get("rmse_std")),
+                "mae": _safe_float(run.data.metrics.get("mae")),
+                "mae_std": _safe_float(run.data.metrics.get("mae_std")),
+                "r2": _safe_float(run.data.metrics.get("r2")),
+                "r2_std": _safe_float(run.data.metrics.get("r2_std")),
+                "registry_run_id": run.info.run_id,
+                "source_run_id": run.data.tags.get("source_run_id"),
+            }
 
-            # champions[target] = {
-            #     "model_name": run.data.tags.get("model_name"),
-            #     "rmse": rmse,
-            #     "rmse_std": _safe_float(run.data.metrics.get("rmse_std")),
-            #     "mae": _safe_float(run.data.metrics.get("mae")),
-            #     "mae_std": _safe_float(run.data.metrics.get("mae_std")),
-            #     "r2": _safe_float(run.data.metrics.get("r2")),
-            #     "r2_std": _safe_float(run.data.metrics.get("r2_std")),
-            #     "nrmse": _safe_float(run.data.metrics.get("nrmse")),
-            #     "nrmse_std": _safe_float(run.data.metrics.get("nrmse_std")),
-            #     "run_id": run.info.run_id,
-            #     "source_run_id": run.data.tags.get("source_run_id"),
-            # }
 
     except Exception as e:
         print(f"Warning: could not load champions: {e}")
@@ -148,12 +155,14 @@ def update_champions(
     client: MlflowClient,
     experiment_results: list[dict],  # [{model_name, run_id, cv_metrics}, ...]
     targets: list[str],
-    config: dict,
-    lakefs_fs: LakeFSFileSystem,
-) -> dict[str, dict]:
+    cfgs: dict,
+    fs: LakeFSFileSystem,
+    ) -> dict[str, dict]:
     """
     For each target, find the best model in this experiment,
     compare to stored champion, promote if better.
+
+     R2 is tracked alongside for reporting.
 
     Args:
         experiment_results: list of dicts, one per model, with keys:
@@ -177,7 +186,7 @@ def update_champions(
         for result in experiment_results:
             metrics = _extract_target_metrics(result.get("cv_metrics", {}), target)
 
-            if metrics["rmse"] is None:
+            if metrics[PRIMARY_METRIC] is None:
                 continue
 
             candidates.append(
@@ -196,69 +205,72 @@ def update_champions(
             }
             continue
 
-        best = min(candidates, key=lambda c: c["metrics"]["rmse"])
+        best = min(candidates, key=lambda c: c["metrics"][PRIMARY_METRIC])
         challenger_model = best["model_name"]
         challenger_run_id = best["run_id"]
         challenger_metrics = best["metrics"]
-        challenger_rmse = challenger_metrics["rmse"]
+        challenger_nrmse = challenger_metrics[PRIMARY_METRIC]
 
         prior = current_champions.get(target)
 
         if prior is None:
             # No prior champion — crown immediately
             status = "no_prior_champion"
-            _log_champion(
-                client=client,
+            registry_run_id = _log_champion(
                 target=target,
                 model_name=challenger_model,
                 source_run_id=challenger_run_id,
                 metrics=challenger_metrics,
             )
+            champion_model = challenger_model
+            champion_source_run_id = challenger_run_id
+            champion_registry_run_id = registry_run_id
+            champion_metrics = challenger_metrics
 
-        elif is_better(challenger_rmse, prior["rmse"]):
+        elif is_better(challenger_nrmse, prior[PRIMARY_METRIC]):
             status = "new_champion"
+            _demote_champion(client, prior["run_id"])
 
-            _demote_champion(client, prior["run_id"], target)
-
-            _log_champion(
-                client=client,
+            registry_run_id = _log_champion(
                 target=target,
                 model_name=challenger_model,
                 source_run_id=challenger_run_id,
                 metrics=challenger_metrics,
             )
+            champion_model = challenger_model
+            champion_source_run_id = challenger_run_id
+            champion_registry_run_id = registry_run_id
+            champion_metrics = challenger_metrics
 
         else:
             status = "defended"
-            _log_challenger(
-                client=client,
+            registry_run_id = _log_challenger(
                 target=target,
                 model_name=challenger_model,
                 source_run_id=challenger_run_id,
                 challenger_metrics=challenger_metrics,
                 champion=prior,
             )
+            champion_model = challenger_model
+            champion_source_run_id = challenger_run_id
+            champion_registry_run_id = registry_run_id
+            champion_metrics = challenger_metrics
 
-        current_rmse = challenger_rmse if status != "defended" else prior["rmse"]
-        prior_rmse = prior["rmse"] if prior else None
-        pct_change = ((current_rmse - prior_rmse) / prior_rmse * 100) if prior_rmse else None
+
+        prior_nrmse = prior[PRIMARY_METRIC] if prior else None
+        current_nrmse = champion_metrics[PRIMARY_METRIC]
+        pct_change = ((current_nrmse - prior_nrmse) / prior_nrmse * 100) if prior_nrmse else None
 
         champion_report[target] = {
             "model_name": challenger_model if status != "defended" else prior["model_name"],
-            "rmse": current_rmse,
+            "run_id": challenger_run_id if status != "defended" else prior["run_id"],
+            "rmse": current_nrmse,
             "status": status,
             "challenger_model": challenger_model,
-            "challenger_rmse": challenger_rmse,
-            "prior_rmse": prior_rmse,
+            "challenger_rmse": challenger_nrmse,
+            "prior_rmse": prior_nrmse,
             "pct_change": pct_change,
         }
-
-        # print(
-        #     f"[{target}] {status.upper()} → "
-        #     f"champion: {champion_report[target]['model_name']} "
-        #     f"(rmse={champion_report[target]['rmse']:.4f})"
-        #     + (f" | challenger: {challenger_model} (rmse={challenger_rmse:.4f})" if status == "defended" else "")
-        # )
         
     output_dict = {
         "champion_report": champion_report
@@ -266,7 +278,7 @@ def update_champions(
 
     for target, info in champion_report.items():
         champion_mn = info["model_name"]
-        champ_run_id = info.get("run_id")
+        champ_run_id = info.get("_run_id")
         
         ref = "dev"
         if champ_run_id:
@@ -278,14 +290,14 @@ def update_champions(
             except Exception as e:
                 print(f"Warning: could not load champions: {e}")
 
-        source_uri = f"lakefs://{config['repo']}/{ref}/processed/{champion_mn}_model_metrics/model.joblib"
-        features_uri = f"lakefs://{config['repo']}/{ref}/processed/{champion_mn}_model_metrics/feature_names.joblib"
+        source_uri = f"lakefs://{cfgs['repo']}/{ref}/processed/{champion_mn}_model_metrics/model.joblib"
+        features_uri = f"lakefs://{cfgs['repo']}/{ref}/processed/{champion_mn}_model_metrics/feature_names.joblib"
         
         try:
-            with lakefs_fs.open(source_uri, "rb") as f:
+            with fs.open(source_uri, "rb") as f:
                 model_obj = joblib.load(f)
                 
-            with lakefs_fs.open(features_uri, "rb") as f:
+            with fs.open(features_uri, "rb") as f:
                 features_obj = joblib.load(f)
                     
             output_dict[f"{target}"] = model_obj
@@ -297,7 +309,6 @@ def update_champions(
 
 
 def _log_champion(
-    client: MlflowClient,
     target: str,
     model_name: str,
     source_run_id: str | None,
@@ -310,6 +321,7 @@ def _log_champion(
             "target": target,
             "model_name": model_name,
             "source_run_id": source_run_id,
+            "primary_metric": PRIMARY_METRIC,
         })
 
         _log_metrics_clean(
@@ -324,15 +336,15 @@ def _log_champion(
                 "nrmse_std": metrics.get("nrmse_std"),
             }
         )
+    return run.info.run_id
 
 
-def _demote_champion(client: MlflowClient, run_id: str, target: str):
+def _demote_champion(client: MlflowClient, run_id: str):
     """Flip the role tag on the old champion run to 'former_champion'."""
     client.set_tag(run_id, "role", "former_champion")
 
 
 def _log_challenger(
-    client: MlflowClient,
     target: str,
     model_name: str,
     source_run_id: str | None,
@@ -341,12 +353,12 @@ def _log_challenger(
 ):
     """Log a losing challenger for audit trail."""
 
-    challenger_rmse = challenger_metrics.get("rmse")
-    champion_rmse = champion.get("rmse")
+    challenger_score = challenger_metrics.get(PRIMARY_METRIC)
+    champion_score = champion.get(PRIMARY_METRIC)
 
-    rmse_delta = challenger_rmse - champion_rmse
-    rmse_pct_change = (
-            rmse_delta / max(abs(champion_rmse), 1e-12) * 100
+    metric_delta = challenger_score - champion_score
+    metric_pct_change = (
+        metric_delta / max(abs(champion_score), 1e-12) * 100
     )
 
     with mlflow.start_run(run_name=f"challenger_{target}"):
@@ -358,6 +370,7 @@ def _log_challenger(
                 "source_run_id": source_run_id,
                 "champion_model": champion.get("model_name"),
                 "champion_run_id": champion.get("run_id"),
+                "primary_metric": PRIMARY_METRIC,
             }
         )
 
@@ -371,21 +384,22 @@ def _log_challenger(
                 "r2_std": challenger_metrics.get("r2_std"),
                 "nrmse": challenger_metrics.get("nrmse"),
                 "nrmse_std": challenger_metrics.get("nrmse_std"),
-                "rmse_delta": rmse_delta,
-                "rmse_pct_change": rmse_pct_change,
+                "nrmse": challenger_metrics.get("nrmse"),
+                "nrmse_std": challenger_metrics.get("nrmse_std"),
+                f"{PRIMARY_METRIC}_delta": metric_delta,
+                f"{PRIMARY_METRIC}_pct_change": metric_pct_change,
             }
         )
-
 
 
 def format_meta(info):
     if info.get("model_name") is None:
         return f"No valid challenger [{info['status']}]"
 
-    base = f"{info['model_name']} (rmse={info['rmse']:.6g}"
+    base = f"{info['model_name']} (nrmse={info['nrmse']:.6g}"
 
-    if info.get("nrmse") is not None:
-        base += f", nrmse={info['nrmse']:.4g}"
+    if info.get("rmse") is not None:
+        base += f", rmse={info['rmse']:.6g}"
 
     if info.get("r2") is not None:
         base += f", r2={info['r2']:.4g}"
@@ -396,7 +410,7 @@ def format_meta(info):
     base += ")"
 
     if info.get("pct_change") is not None:
-        base += f" [challenger change: {info['pct_change']:+.2f}%]"
+        base += f" [champion nrmse change: {info['pct_change']:+.2f}%]"
 
     if info.get("challenger_nrmse") is not None:
         base += f" [challenger nrmse={info['challenger_nrmse']:.4g}]"

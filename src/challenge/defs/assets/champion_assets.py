@@ -3,6 +3,10 @@ import dagster as dg
 from mlflow.tracking import MlflowClient
 from challenge.defs.utils.champion_logic import update_champions, format_meta
 from challenge.defs.utils.config import experiment
+from challenge.defs.utils.lakefs_helper import get_lakefs_config
+from lakefs_spec import LakeFSFileSystem
+import joblib
+import concurrent.futures
 
 
 
@@ -13,15 +17,11 @@ def create_champion_assets(experiment_cfg: dict):
     @dg.asset(
         name="champion_selector",
         group_name="target_wise_champions",
-        deps=[f"{mn}_model_metrics" for mn in model_names],
+        deps=[f"{mn}_model" for mn in model_names],
         io_manager_key="lakefs_io_manager"
     )
     def champion_selector(context: dg.AssetExecutionContext):
         """Compare all models per target, crown champion per target."""
-        from challenge.defs.utils.lakefs_helper import get_lakefs_config
-        from lakefs_spec import LakeFSFileSystem
-        import joblib
-        import concurrent.futures
 
         client = MlflowClient()
         
@@ -63,6 +63,10 @@ def create_champion_assets(experiment_cfg: dict):
 
                 if not cv_metrics:
                     raise ValueError(f"Empty cv_metrics for {mn}")
+                
+                print(f"\n===== {mn} cv_metrics keys =====")
+                print(list(cv_metrics.keys())[:80])
+                print("Has nrmse keys:", [k for k in cv_metrics.keys() if "nrmse" in k][:20])
 
                 return mn, cv_metrics, None
 
@@ -102,15 +106,14 @@ def create_champion_assets(experiment_cfg: dict):
                 f"No valid model metrics found. Skipped models: {skipped_models}"
             )
 
-        champion_report = update_champions(client, experiment_results, targets)
+        output_dict = update_champions(client, experiment_results, targets, config, fs)
 
-        # Surface champion report in Dagster asset metadata
         context.add_output_metadata({
             target: format_meta(info)
-            for target, info in champion_report.items()
+            for target, info in output_dict["champion_report"].items()
         })
 
-        return champion_report
+        return output_dict
 
     return [champion_selector]
 

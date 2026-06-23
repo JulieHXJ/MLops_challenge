@@ -23,69 +23,31 @@ from challenge.defs.utils.transformation_helper import fit_transform_features
 from sklearn.linear_model import LinearRegression
 from sklearn.ensemble import ExtraTreesRegressor
 from sklearn.linear_model import ElasticNet, Ridge
-from challenge.defs.utils.config import models_list, different_dataset
+from catboost import CatBoostRegressor
+from challenge.defs.utils.config import experiment
+
+mlflow.set_tracking_uri(
+    os.environ.get("MLFLOW_TRACKING_URI", "http://localhost:5000")
+)
+mlflow.set_experiment("Model Training and Evaluation")
+mlflow.autolog()
+
 
 MODEL_REGISTRY = {
     "linear_regression": LinearRegression,
     "ridge": Ridge,
+    "ridge_strong": Ridge,
     "elastic_net": ElasticNet,
+    "elastic_net_sparse": ElasticNet,
     "extra_trees": ExtraTreesRegressor,
     "random_forest": RandomForestRegressor,
-    "xgboost": XGBRegressor,
+    "random_forest_deep": RandomForestRegressor,
+    "xgboost": XGBRegressor,          # wrapped in train_model if multioutput needed
+    "xgboost_deep": XGBRegressor,
+    "catboost": CatBoostRegressor,
+    "catboost_bagging": CatBoostRegressor,
+    "catboost_regularised": CatBoostRegressor,
 }
-
-if CatBoostRegressor is not None:
-    MODEL_REGISTRY["catboost"] = CatBoostRegressor
-
-# MODEL_REGISTRY = {}
-
-# for model_name in models_list:
-#     for dataset_name in different_dataset:
-#         if "xgboost" in model_name:
-#             MODEL_REGISTRY[f"{model_name}_{dataset_name}"] = XGBRegressor
-#         elif "random_forest" in model_name:
-#             MODEL_REGISTRY[f"{model_name}_{dataset_name}"] = RandomForestRegressor
-#         elif "ridge" in model_name:
-#             MODEL_REGISTRY[f"{model_name}_{dataset_name}"] = Ridge
-#         elif "elastic_net" in model_name:
-#             MODEL_REGISTRY[f"{model_name}_{dataset_name}"] = ElasticNet
-#         elif "extra_trees" in model_name:
-#             MODEL_REGISTRY[f"{model_name}_{dataset_name}"] = ExtraTreesRegressor
-#         elif "catboost" in model_name:
-#             MODEL_REGISTRY[f"{model_name}_{dataset_name}"] = CatBoostRegressor
-#         elif "linear_regression" in model_name:
-#             MODEL_REGISTRY[f"{model_name}_{dataset_name}"] = LinearRegression
-
-
-# MODEL_REGISTRY = {
-#     "multiout_xgboost": XGBRegressor,
-#     "multiout_random_forest": RandomForestRegressor,
-#     "multiout_ridge": Ridge,
-#     "multiout_elastic_net": ElasticNet,
-#     "multiout_extra_trees": ExtraTreesRegressor,
-#     "multiout_catboost": CatBoostRegressor,
-#     "catboost_numeric_baseline": CatBoostRegressor,
-#     "catboost_graph_only": CatBoostRegressor,
-#     "catboost_all_engineered": CatBoostRegressor,
-#     "elastic_net_numeric_baseline": ElasticNet,
-#     "elastic_net_graph_only": ElasticNet,
-#     "elastic_net_all_engineered": ElasticNet,
-#     "ridge_numeric_baseline": Ridge,
-#     "ridge_graph_only": Ridge,
-#     "ridge_all_engineered": Ridge,
-#     "extra_trees_numeric_baseline": ExtraTreesRegressor,
-#     "extra_trees_graph_only": ExtraTreesRegressor,
-#     "extra_trees_all_engineered": ExtraTreesRegressor,
-#     "random_forest_numeric_baseline": RandomForestRegressor,
-#     "random_forest_graph_only": RandomForestRegressor,
-#     "random_forest_all_engineered": RandomForestRegressor,
-#     "xgboost_numeric_baseline": XGBRegressor,
-#     "xgboost_graph_only": XGBRegressor,
-#     "xgboost_all_engineered": XGBRegressor,
-#     "linear_regression_numeric_baseline": LinearRegression,
-#     "linear_regression_graph_only": LinearRegression,
-#     "linear_regression_all_engineered": LinearRegression,
-# }
 
 
 
@@ -154,6 +116,39 @@ def create_model_assets(
                     X_raw=X_raw,
                     y=y,
                 )
+
+
+
+                ##debugging
+                nrmse_keys = [
+                    key
+                    for key in cv_metrics.keys()
+                    if "nrmse" in key
+                ]
+
+                context.log.info(
+                    f"{_experiment_name} CV metric keys sample: {list(cv_metrics.keys())[:30]}"
+                )
+
+                context.log.info(
+                    f"{_experiment_name} CV NRMSE keys: {nrmse_keys[:20]}"
+                )
+
+                if not nrmse_keys:
+                    raise RuntimeError(
+                        f"No NRMSE metrics generated for {_experiment_name}. "
+                        "Check cross_validate_multioutput_model() and evaluate_multioutput_model()."
+                    )
+
+
+
+
+
+
+
+
+
+
 
                 # Log per-fold metrics as nested runs
                 for fold_idx, fm in enumerate(fold_metrics):

@@ -8,12 +8,23 @@ from challenge.defs.utils.transformation_helper import fit_transform_features, t
 
 from sklearn.multioutput import MultiOutputRegressor
 
-
-
 NON_ESTIMATOR_PARAMS = {
     "scaler_name",
     "multioutput_wrapper",
 }
+
+# def safe_nrmse(rmse: float, y_true) -> float:
+#     """Calculate NRMSE using target range."""
+
+#     y_true = np.asarray(y_true, dtype=float)
+
+#     target_range = np.nanmax(y_true) - np.nanmin(y_true)
+
+#     if not np.isfinite(target_range) or target_range == 0:
+#         return np.nan
+
+#     return rmse / target_range
+
 
 def build_estimator(estimator_cls, estimator_params: dict):
     """Build estimator safely by removing non-estimator config params."""
@@ -58,6 +69,10 @@ def evaluate_multioutput_model(
     )
 
     metrics = {}
+    rmse_values = []
+    mae_values = []
+    r2_values = []
+    nrmse_values = []
 
     for target in target_names:
         yt = y_true[target].to_numpy()
@@ -66,34 +81,45 @@ def evaluate_multioutput_model(
         valid_mask = np.isfinite(yt) & np.isfinite(yp)
 
         if valid_mask.sum() == 0:
-            metrics[f"rmse_{target}"] = np.nan
-            metrics[f"mae_{target}"] = np.nan
-            metrics[f"r2_{target}"] = np.nan
-            metrics[f"nrmse_{target}"] = np.nan
-            continue
-
-        yt_valid = yt[valid_mask]
-        yp_valid = yp[valid_mask]
-
-        rmse = root_mean_squared_error(yt_valid, yp_valid)
-        mae = mean_absolute_error(yt_valid, yp_valid)
-
-        if np.std(yt_valid, ddof=0) <= eps:
+            rmse = np.nan
+            mae = np.nan
             r2 = np.nan
+            nrmse = np.nan
         else:
-            r2 = r2_score(yt_valid, yp_valid)
+            yt_valid = yt[valid_mask]
+            yp_valid = yp[valid_mask]
 
-        if target_scales is not None:
-            scale = target_scales.get(target, np.nan)
-        else:
-            scale = np.std(yt_valid, ddof=0)
+            rmse = root_mean_squared_error(yt_valid, yp_valid)
+            mae = mean_absolute_error(yt_valid, yp_valid)
+            if np.std(yt_valid, ddof=0) <= eps:
+                r2 = np.nan
+            else:
+                r2 = r2_score(yt_valid, yp_valid)
 
-        nrmse = rmse / scale if scale and scale > eps else np.nan
+            if target_scales is not None:
+                scale = target_scales.get(target, np.nan)
+            else:
+                scale = np.std(yt_valid, ddof=0)
+
+            if np.isfinite(scale) and scale > eps:
+                nrmse = rmse / scale
+            else:
+                nrmse = np.nan
 
         metrics[f"rmse_{target}"] = float(rmse)
         metrics[f"mae_{target}"] = float(mae)
         metrics[f"r2_{target}"] = float(r2) if np.isfinite(r2) else np.nan
         metrics[f"nrmse_{target}"] = float(nrmse) if np.isfinite(nrmse) else np.nan
+
+        rmse_values.append(rmse)
+        mae_values.append(mae)
+        r2_values.append(r2)
+        nrmse_values.append(nrmse)
+    
+    metrics["rmse_mean"] = float(np.nanmean(rmse_values))
+    metrics["mae_mean"] = float(np.nanmean(mae_values))
+    metrics["r2_mean"] = float(np.nanmean(r2_values))
+    metrics["nrmse_mean"] = float(np.nanmean(nrmse_values))
 
     return metrics
 
