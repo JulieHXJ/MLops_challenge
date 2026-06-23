@@ -1,171 +1,181 @@
 """module provides helper functions for model evaluation."""
 
 import pandas as pd
-import json
-import os
-import tempfile
-import mlflow
-import mlflow.sklearn
-from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+from sklearn.model_selection import KFold
+from sklearn.metrics import mean_absolute_error, root_mean_squared_error, r2_score
 import numpy as np
+from challenge.defs.utils.transformation_helper import fit_transform_features, transform_features
+
+from sklearn.multioutput import MultiOutputRegressor
 
 
-def regression_metrics(y_true, y_pred):
-    """Regression Metrics."""
-    result = {
-        "mae": float(
-            mean_absolute_error(
-                y_true,
-                y_pred,
-            )
-        ),
-        "rmse": float(
-            np.sqrt(
-                mean_squared_error(
-                    y_true,
-                    y_pred,
-                )
-            )
-        ),
-        "r2": float(
-            r2_score(
-                y_true,
-                y_pred,
-            )
-        ),
-    }
-    print(result)
 
-    return result
+NON_ESTIMATOR_PARAMS = {
+    "scaler_name",
+    "multioutput_wrapper",
+}
 
+def build_estimator(estimator_cls, estimator_params: dict):
+    """Build estimator safely by removing non-estimator config params."""
+    params = estimator_params.copy()
+
+    use_multioutput_wrapper = params.pop("multioutput_wrapper", False)
+
+    for param in NON_ESTIMATOR_PARAMS:
+        params.pop(param, None)
+
+    base_estimator = estimator_cls(**params)
+
+    if use_multioutput_wrapper:
+        return MultiOutputRegressor(base_estimator)
+
+    return base_estimator
 
 def evaluate_multioutput_model(
     y_true: pd.DataFrame,
-    y_pred: np.ndarray,
+    y_pred,
+    *,
+    target_scales: dict[str, float] | None = None,
+    eps: float = 1e-12,
 ) -> dict[str, float]:
-    """Evaluate a multi-output regression model."""
-    metrics = {
-        "mae": float(mean_absolute_error(y_true, y_pred)),
-        "rmse": float(np.sqrt(mean_squared_error(y_true, y_pred))),
-        "r2": float(r2_score(y_true, y_pred)),
-    }
+    """Evaluate multi-output predictions target by target.
 
-    target_mae = mean_absolute_error(y_true, y_pred, multioutput="raw_values")
-    target_mse = mean_squared_error(y_true, y_pred, multioutput="raw_values")
-    target_r2 = r2_score(y_true, y_pred, multioutput="raw_values")
+    Returns keys like:
+    - rmse
+    - mae
+    - r2
+    - nrmse
+    """
+    if not isinstance(y_true, pd.DataFrame):
+        raise TypeError("y_true must be a pandas DataFrame with target columns.")
 
-    for i, target in enumerate(y_true.columns):
-        metrics[f"mae_{target}"] = float(target_mae[i])
-        metrics[f"rmse_{target}"] = float(np.sqrt(target_mse[i]))
-        metrics[f"r2_{target}"] = float(target_r2[i])
+    target_names = list(y_true.columns)
 
-    print(f"metrics: {metrics}")
+    y_pred_df = pd.DataFrame(
+        y_pred,
+        columns=target_names,
+        index=y_true.index,
+    )
+
+    metrics = {}
+
+    for target in target_names:
+        yt = y_true[target].to_numpy()
+        yp = y_pred_df[target].to_numpy()
+
+        valid_mask = np.isfinite(yt) & np.isfinite(yp)
+
+        if valid_mask.sum() == 0:
+            metrics[f"rmse_{target}"] = np.nan
+            metrics[f"mae_{target}"] = np.nan
+            metrics[f"r2_{target}"] = np.nan
+            metrics[f"nrmse_{target}"] = np.nan
+            continue
+
+        yt_valid = yt[valid_mask]
+        yp_valid = yp[valid_mask]
+
+        rmse = root_mean_squared_error(yt_valid, yp_valid)
+        mae = mean_absolute_error(yt_valid, yp_valid)
+
+        if np.std(yt_valid, ddof=0) <= eps:
+            r2 = np.nan
+        else:
+            r2 = r2_score(yt_valid, yp_valid)
+
+        if target_scales is not None:
+            scale = target_scales.get(target, np.nan)
+        else:
+            scale = np.std(yt_valid, ddof=0)
+
+        nrmse = rmse / scale if scale and scale > eps else np.nan
+
+        metrics[f"rmse_{target}"] = float(rmse)
+        metrics[f"mae_{target}"] = float(mae)
+        metrics[f"r2_{target}"] = float(r2) if np.isfinite(r2) else np.nan
+        metrics[f"nrmse_{target}"] = float(nrmse) if np.isfinite(nrmse) else np.nan
+
     return metrics
 
+def cross_validate_multioutput_model(
+    estimator_cls,
+    estimator_params: dict,
+    model_cfg: dict,
+    X_raw: pd.DataFrame,
+    y: pd.DataFrame,
+    n_splits: int = 5,
+    random_state: int = 42,
+) -> tuple[dict[str, float], list[dict[str, float]]]:
+    """Cross-validate a multi-output model.
 
-def log_feature_metadata(
-    feature_columns: list[str],
-    target_columns: list[str],
-) -> None:
-    """Log feature and target column metadata to MLflow."""
-    with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
-        json.dump(feature_columns, f, indent=2)
-        feature_path = f.name
+    Important:
+    - Feature transformers are fitted only on each fold's training rows.
+    - Validation rows are transformed using the fold-fitted transformer.
+    - Aggregated metrics include mean and std across folds.
+    """
+    kf = KFold(
+        n_splits=n_splits,
+        shuffle=True,
+        random_state=random_state,
+    )
 
-    with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
-        json.dump(target_columns, f, indent=2)
-        target_path = f.name
+    fold_metrics = []
 
-    mlflow.log_artifact(feature_path, artifact_path="metadata")
-    mlflow.log_artifact(target_path, artifact_path="metadata")
+    # Use full target scale only for metric normalization.
+    target_scales = y.std(ddof=0).replace(0, np.nan).to_dict()
 
-    os.remove(feature_path)
-    os.remove(target_path)
+    for train_idx, val_idx in kf.split(X_raw):
+        X_fold_train_raw = X_raw.iloc[train_idx].copy()
+        X_fold_val_raw = X_raw.iloc[val_idx].copy()
 
+        y_fold_train = y.iloc[train_idx].copy()
+        y_fold_val = y.iloc[val_idx].copy()
 
-#
-# def prepare_multioutput_data(
-#     train_df: pd.DataFrame,
-#     test_df: pd.DataFrame,
-#     targets: list[str],
-#     non_feature_columns: list[str],
-# ):
-#     """Prepare feature and target matrices for multi-output regression."""
-#     excluded = set(targets + non_feature_columns)
-#
-#     features = [
-#         col
-#         for col in train_df.columns
-#         if col not in excluded
-#         and pd.api.types.is_numeric_dtype(train_df[col])
-#     ]
-#
-#     X_train = train_df[features]
-#     y_train = train_df[targets]
-#     X_test = test_df[features]
-#     y_test = test_df[targets]
-#
-#     return X_train, y_train, X_test, y_test, features
-#
-#
-# def train_evaluate_log_model(
-#     model_name: str,
-#     model_params: dict,
-#     X_train: pd.DataFrame,
-#     y_train: pd.DataFrame,
-#     X_test: pd.DataFrame,
-#     y_test: pd.DataFrame,
-#     feature_columns: list[str],
-#     target_columns: list[str],
-#     registered_model_name: str,
-#     max_rmse_to_register: float,
-# ) -> dict:
-#     """Train one model, evaluate it, and log results to MLflow."""
-#     current_params = dict(model_params)
-#     scaler_name = current_params.pop("scaler_name", None)
-#
-#     model = ModelFactory.create(
-#         model_name=model_name,
-#         params=current_params,
-#         scaler_name=scaler_name,
-#     )
-#
-#     trainer = Trainer(model)
-#
-#     with mlflow.start_run(run_name=f"multioutput_{model_name}") as run:
-#         trainer.fit(X_train, y_train)
-#         metrics = trainer.evaluate(X_test, y_test)
-#
-#         mlflow.log_param("model_type", model_name)
-#         mlflow.log_param("scaler_name", scaler_name or "none")
-#         mlflow.log_param("n_features", len(feature_columns))
-#         mlflow.log_param("n_targets", len(target_columns))
-#         mlflow.log_params(current_params)
-#         mlflow.log_metrics(metrics)
-#
-#         log_feature_metadata(
-#             feature_columns=feature_columns,
-#             target_columns=target_columns,
-#         )
-#
-#         mlflow.sklearn.log_model(
-#             sk_model=trainer.model,
-#             artifact_path="model",
-#         )
-#
-#         registered_version = None
-#
-#         if metrics["rmse"] <= max_rmse_to_register:
-#             registered_model = mlflow.register_model(
-#                 model_uri=f"runs:/{run.info.run_id}/model",
-#                 name=registered_model_name,
-#             )
-#             registered_version = registered_model.version
-#
-#         return {
-#             "model_name": model_name,
-#             "run_id": run.info.run_id,
-#             "artifact_path": "model",
-#             "registered_version": registered_version,
-#             **metrics,
-#         }
+        # Fit transformer only on fold training rows — avoids leakage.
+        X_fold_train, transformer = fit_transform_features(
+            X_fold_train_raw,
+            model_cfg.get("transformation", {}),
+        )
+
+        # Transform validation rows using the fold-fitted transformer.
+        X_fold_val = transform_features(
+            X_fold_val_raw,
+            transformer,
+        )
+
+        fold_model = build_estimator(
+            estimator_cls,
+            estimator_params,
+        )
+
+        fold_model.fit(X_fold_train, y_fold_train)
+
+        y_pred_val = fold_model.predict(X_fold_val)
+
+        fold_metrics.append(
+            evaluate_multioutput_model(
+                y_fold_val,
+                y_pred_val,
+                target_scales=target_scales,
+            )
+        )
+
+    all_keys = fold_metrics[0].keys()
+    aggregated = {}
+
+    for key in all_keys:
+        values = np.array(
+            [fm.get(key, np.nan) for fm in fold_metrics],
+            dtype=float,
+        )
+
+        valid_values = values[np.isfinite(values)]
+
+        if len(valid_values) == 0:
+            aggregated[f"cv_{key}_mean"] = np.nan
+            aggregated[f"cv_{key}_std"] = np.nan
+        else:
+            aggregated[f"cv_{key}_mean"] = float(np.mean(valid_values))
+            aggregated[f"cv_{key}_std"] = float(np.std(valid_values, ddof=0))
+
+    return aggregated, fold_metrics

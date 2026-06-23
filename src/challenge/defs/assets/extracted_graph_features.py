@@ -9,7 +9,7 @@ from challenge.defs.utils.metadata_helper import metadata_extractor
 extractor = CurveFeatureExtractor()
 
 
-@dg.asset(group_name="data", io_manager_key="lakefs_io_manager")
+@dg.asset(group_name="feature_engineered", io_manager_key="lakefs_io_manager")
 def added_graph_features(
     context: dg.AssetExecutionContext, filtered_data: pd.DataFrame
 ) -> pd.DataFrame:

@@ -12,103 +12,70 @@ from challenge.defs.utils.transformation_helper import (
     transform_features,
 )
 
+mlflow.set_tracking_uri(
+    os.environ.get("MLFLOW_TRACKING_URI", "http://localhost:5000")
+)
+
+mlflow.autolog()
+
 def generate_ml_ready_assets(experiment_cfg: dict):
-    """Generate ML Ready Assets."""
-    mlflow.set_tracking_uri(
-        os.environ.get("MLFLOW_TRACKING_URI", "http://localhost:5000")
-    )
-    mlflow.set_experiment("Data Preparation")
-    mlflow.autolog()
-    
+    """Generate ML-ready datasets for each experiment."""
     assets = []
 
     for experiment_name, exp_cfg in experiment_cfg.items():
         features = exp_cfg["features"]
         targets = exp_cfg["targets"]
-        model_type = exp_cfg["model"]
-        feature_set_name = exp_cfg["feature_set"]
 
         @dg.asset(
             name=f"{experiment_name}_ml_ready_dataset",
-            group_name="model_train_eval",
+            group_name="selected_feature_dataset",
             ins={
-                "train_df": dg.AssetIn("train_df"),
-                "test_df": dg.AssetIn("test_df"),
+                "added_graph_features": dg.AssetIn("added_graph_features"),
             },
             io_manager_key="lakefs_io_manager",
             metadata={"lakefs_branch": experiment_name},
         )
         def ml_ready_dataset(
             context: dg.AssetExecutionContext,
-            train_df: pd.DataFrame,
-            test_df: pd.DataFrame,
+            added_graph_features: pd.DataFrame,
             *,
             _features=features,
             _targets=targets,
             _experiment_name=experiment_name,
-            _model_type=model_type,
-            _feature_set_name=feature_set_name,
-            _exp_cfg=exp_cfg,
+            _exp_cfg=exp_cfg.copy(),
         ):
-            # -------------------------
-            # Feature selection
-            # -------------------------
-
-            X_train = train_df[_features].copy()
-            y_train = train_df[_targets].copy()
-
-            X_test = test_df[_features].copy()
-            y_test = test_df[_targets].copy()
-
-            # -------------------------
-            # Train preprocessing
-            # -------------------------
-
-            X_train_processed, transformer = fit_transform_features(
-                X_train,
-                _exp_cfg.get(
-                    "transformation",
-                    {},
-                ),
-            )
-
-            # -------------------------
-            # Test preprocessing
-            # -------------------------
-
-            X_test_processed = transform_features(
-                X_test,
-                transformer,
-            )
-
-            result = {
-                "X_train": X_train_processed,
-                "y_train": y_train,
-                "X_test": X_test_processed,
-                "y_test": y_test,
-                "feature_names": list(X_train_processed.columns),
-            }
+            X_raw = added_graph_features[_features].copy()
+            y = added_graph_features[_targets].copy()
 
             context.add_output_metadata(
                 {
                     "experiment": _experiment_name,
-                    "model_type": _model_type,
-                    "feature_set": _feature_set_name,
-                    "targets": ", ".join(_targets),
+                    "model": _exp_cfg["model"],
+                    "feature_set": _exp_cfg["feature_set"],
+                    "targets": list(_targets),
+                    "n_targets": len(_targets),
                     "n_features": len(_features),
-                    "train_rows": len(X_train_processed),
-                    "test_rows": len(X_test_processed),
+                    "total_rows": len(X_raw),
                     "features": ", ".join(_features),
                 }
             )
+
+            result = {
+                "X_raw": X_raw,
+                "y": y,
+                "feature_names": list(X_raw.columns),
+                "target_names": list(y.columns),
+                "model_cfg": _exp_cfg,
+            }
 
             with mlflow.start_run(run_name=f"{_experiment_name}_data_prep"):
                 mlflow.log_params(
                     {
                         "experiment": _experiment_name,
-                        "model_type": _model_type,
-                        "feature_set": _feature_set_name,
+                        "model_type": _exp_cfg["model"],
+                        "feature_set": _exp_cfg["feature_set"],
                         "n_features": len(_features),
+                        "n_targets": len(_targets),
                     }
                 )
 
@@ -118,6 +85,7 @@ def generate_ml_ready_assets(experiment_cfg: dict):
                         {
                             "mlflow_run_id": run.info.run_id,
                             "feature_names": result["feature_names"],
+                            "target_names": result["target_names"],
                         }
                     )
                     result["_mlflow_run_id"] = run.info.run_id
@@ -127,6 +95,7 @@ def generate_ml_ready_assets(experiment_cfg: dict):
         assets.append(ml_ready_dataset)
 
     return assets
+
 
 
 ML_READY_ASSETS = generate_ml_ready_assets(experiment)

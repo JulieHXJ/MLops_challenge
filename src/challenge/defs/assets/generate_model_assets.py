@@ -4,15 +4,11 @@ import os
 
 import dagster as dg
 import mlflow
-from sklearn.ensemble import RandomForestRegressor
 import os
 
 import dagster as dg
 import mlflow
 
-from sklearn.ensemble import ExtraTreesRegressor
-from sklearn.linear_model import ElasticNet, Ridge
-from sklearn.multioutput import MultiOutputRegressor
 from xgboost import XGBRegressor
 
 try:
@@ -21,22 +17,76 @@ except ImportError:
     CatBoostRegressor = None
 
 from challenge.defs.utils.config import experiment
-from challenge.defs.utils.model_eval_helper import evaluate_multioutput_model
-
-
+from challenge.defs.utils.model_eval_helper import cross_validate_multioutput_model, build_estimator
+from sklearn.ensemble import RandomForestRegressor
+from challenge.defs.utils.transformation_helper import fit_transform_features
+from sklearn.linear_model import LinearRegression
+from sklearn.ensemble import ExtraTreesRegressor
+from sklearn.linear_model import ElasticNet, Ridge
+from challenge.defs.utils.config import models_list, different_dataset
 
 MODEL_REGISTRY = {
+    "linear_regression": LinearRegression,
     "ridge": Ridge,
     "elastic_net": ElasticNet,
     "extra_trees": ExtraTreesRegressor,
+    "random_forest": RandomForestRegressor,
     "xgboost": XGBRegressor,
-    "catboost": CatBoostRegressor,
 }
 
-NON_ESTIMATOR_PARAMS = {
-    "scaler_name",
-    "multioutput_wrapper",
-}
+if CatBoostRegressor is not None:
+    MODEL_REGISTRY["catboost"] = CatBoostRegressor
+
+# MODEL_REGISTRY = {}
+
+# for model_name in models_list:
+#     for dataset_name in different_dataset:
+#         if "xgboost" in model_name:
+#             MODEL_REGISTRY[f"{model_name}_{dataset_name}"] = XGBRegressor
+#         elif "random_forest" in model_name:
+#             MODEL_REGISTRY[f"{model_name}_{dataset_name}"] = RandomForestRegressor
+#         elif "ridge" in model_name:
+#             MODEL_REGISTRY[f"{model_name}_{dataset_name}"] = Ridge
+#         elif "elastic_net" in model_name:
+#             MODEL_REGISTRY[f"{model_name}_{dataset_name}"] = ElasticNet
+#         elif "extra_trees" in model_name:
+#             MODEL_REGISTRY[f"{model_name}_{dataset_name}"] = ExtraTreesRegressor
+#         elif "catboost" in model_name:
+#             MODEL_REGISTRY[f"{model_name}_{dataset_name}"] = CatBoostRegressor
+#         elif "linear_regression" in model_name:
+#             MODEL_REGISTRY[f"{model_name}_{dataset_name}"] = LinearRegression
+
+
+# MODEL_REGISTRY = {
+#     "multiout_xgboost": XGBRegressor,
+#     "multiout_random_forest": RandomForestRegressor,
+#     "multiout_ridge": Ridge,
+#     "multiout_elastic_net": ElasticNet,
+#     "multiout_extra_trees": ExtraTreesRegressor,
+#     "multiout_catboost": CatBoostRegressor,
+#     "catboost_numeric_baseline": CatBoostRegressor,
+#     "catboost_graph_only": CatBoostRegressor,
+#     "catboost_all_engineered": CatBoostRegressor,
+#     "elastic_net_numeric_baseline": ElasticNet,
+#     "elastic_net_graph_only": ElasticNet,
+#     "elastic_net_all_engineered": ElasticNet,
+#     "ridge_numeric_baseline": Ridge,
+#     "ridge_graph_only": Ridge,
+#     "ridge_all_engineered": Ridge,
+#     "extra_trees_numeric_baseline": ExtraTreesRegressor,
+#     "extra_trees_graph_only": ExtraTreesRegressor,
+#     "extra_trees_all_engineered": ExtraTreesRegressor,
+#     "random_forest_numeric_baseline": RandomForestRegressor,
+#     "random_forest_graph_only": RandomForestRegressor,
+#     "random_forest_all_engineered": RandomForestRegressor,
+#     "xgboost_numeric_baseline": XGBRegressor,
+#     "xgboost_graph_only": XGBRegressor,
+#     "xgboost_all_engineered": XGBRegressor,
+#     "linear_regression_numeric_baseline": LinearRegression,
+#     "linear_regression_graph_only": LinearRegression,
+#     "linear_regression_all_engineered": LinearRegression,
+# }
+
 
 
 
@@ -53,8 +103,15 @@ def create_model_assets(
 
     assets = []
 
-    for experiment_name, exp_cfg in experiment_cfg.items():
-        model_type = exp_cfg["model"]
+    for experiment_name, model_cfg in experiment_cfg.items():
+        model_type = model_cfg["model"]
+
+        if model_type not in MODEL_REGISTRY:
+            raise ValueError(
+                f"Unknown model type: {model_type}. "
+                f"Available models: {list(MODEL_REGISTRY.keys())}"
+            )
+
         estimator_cls = MODEL_REGISTRY[model_type]
 
         @dg.asset(
@@ -75,71 +132,74 @@ def create_model_assets(
             *,
             _experiment_name=experiment_name,
             _model_type=model_type,
-            _exp_cfg=exp_cfg,
+            _model_cfg=model_cfg.copy(),
+            _estimator_cls=estimator_cls,
         ):
-            
-            X_train = ml_ready_dataset["X_train"]
-            y_train = ml_ready_dataset["y_train"]
 
-            X_test = ml_ready_dataset["X_test"]
-            y_test = ml_ready_dataset["y_test"]
+            # ── Unpack (new keys from ml_ready_dataset) ─────────────────
+            X_raw = ml_ready_dataset["X_raw"]
+            y = ml_ready_dataset["y"]
 
             with mlflow.start_run(run_name=f"{_experiment_name}_training"):
-                model = build_estimator(
-                    model_type=_model_type,
-                    params=_exp_cfg["params"],
-                )
-                 
-                # model = _estimator_cls(**model_params)
-                model.fit(
-                    X_train,
-                    y_train,
-                )
+                mlflow.set_tag("run_role", "model_training_parent")
+                mlflow.set_tag("lakefs_branch", _experiment_name)
+                mlflow.set_tag("model_type", _model_type)
+                mlflow.set_tag("feature_set", _model_cfg["feature_set"])
 
-                train_pred = model.predict(X_train)
-                test_pred = model.predict(X_test)
-
-                train_metrics = evaluate_multioutput_model(
-                    y_train,
-                    train_pred,
+                # ── 1. 5-fold CV on raw data (fit_transform inside each fold) ──
+                cv_metrics, fold_metrics = cross_validate_multioutput_model(
+                    estimator_cls=_estimator_cls,
+                    estimator_params=_model_cfg["params"],
+                    model_cfg=_model_cfg,
+                    X_raw=X_raw,
+                    y=y,
                 )
 
-                test_metrics = evaluate_multioutput_model(
-                    y_test,
-                    test_pred,
+                # Log per-fold metrics as nested runs
+                for fold_idx, fm in enumerate(fold_metrics):
+                    with mlflow.start_run(run_name=f"fold_{fold_idx + 1}", nested=True):
+                        mlflow.set_tag("run_role", "cv_fold")
+                        mlflow.log_metrics({f"val_{k}": v for k, v in fm.items()})
+
+                # Log aggregated CV metrics to parent run
+                mlflow.log_metrics(cv_metrics)
+
+                # ── 2. Final model: fit transformer + model on ALL data ──────
+                X_processed, transformer = fit_transform_features(
+                    X_raw,
+                    _model_cfg.get("transformation", {}),
                 )
 
-                mlflow.log_dict(_exp_cfg, "experiment_config.json")
+                model = build_estimator(_estimator_cls, _model_cfg["params"])
+                model.fit(X_processed, y)
+
+                mlflow.log_dict(_model_cfg, "experiment_config.json")
 
                 result = {
                     "model": model,
-                    "train_metrics": train_metrics,
-                    "test_metrics": test_metrics,
-                    "feature_names": list(X_train.columns),
+                    "transformer": transformer,
+                    "cv_metrics": cv_metrics,
+                    "fold_metrics": fold_metrics,
+                    "feature_names": list(X_processed.columns),
+                    "target_names": list(y.columns),
+                    "experiment": _experiment_name,
+                    "model_type": _model_type,
+                    "feature_set": _model_cfg["feature_set"],
+                    "model_cfg": _model_cfg,
                 }
 
                 run = mlflow.active_run()
                 if run:
-                    mlflow.set_tag("experiment", _experiment_name)
-                    mlflow.set_tag("model_type", _model_type)
-                    mlflow.set_tag("feature_set", _exp_cfg["feature_set"])
-                    mlflow.set_tag("lakefs_branch", _experiment_name)
-
-                    mlflow.log_metrics(train_metrics)
-                    mlflow.log_metrics(test_metrics)
-
                     context.add_output_metadata(
                         {
                             "mlflow_run_id": run.info.run_id,
                             "experiment": _experiment_name,
                             "model_type": _model_type,
-                            "feature_set": _exp_cfg["feature_set"],
-                            "n_features": len(result["feature_names"]),
+                            "feature_set": _model_cfg["feature_set"],
                         }
                     )
 
-
-                return result
+            return result
 
         assets.append(train_model)
 

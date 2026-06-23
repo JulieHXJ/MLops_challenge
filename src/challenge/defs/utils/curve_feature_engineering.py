@@ -4,7 +4,6 @@ import numpy as np
 import pandas as pd
 
 
-
 class CurveFeatureExtractor:
     """Feature extractor for f017 and f090 curve columns."""
 
