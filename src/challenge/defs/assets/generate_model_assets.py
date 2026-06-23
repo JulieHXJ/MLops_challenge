@@ -138,6 +138,9 @@ def create_model_assets(
                 model = _estimator_cls(**_model_cfg["params"])
 
                 model.fit(X_processed, y)
+                
+                # Explicitly log the model as an MLflow artifact (autolog sometimes skips wrappers)
+                mlflow.sklearn.log_model(model, "model")
 
                 mlflow.log_dict(_model_cfg, "experiment_config.json")
 
