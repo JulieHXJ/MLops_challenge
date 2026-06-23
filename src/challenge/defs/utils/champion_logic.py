@@ -2,7 +2,8 @@
 
 import mlflow
 from mlflow.tracking import MlflowClient
-
+import joblib
+from lakefs_spec import LakeFSFileSystem
 
 CHAMPION_EXPERIMENT = "Champion Registry"
 
@@ -63,6 +64,8 @@ def update_champions(
     client: MlflowClient,
     experiment_results: list[dict],  # [{model_name, run_id, cv_metrics}, ...]
     targets: list[str],
+    config: dict,
+    lakefs_fs: LakeFSFileSystem,
 ) -> dict[str, dict]:
     """
     For each target, find the best model in this experiment,
@@ -136,6 +139,7 @@ def update_champions(
 
         champion_report[target] = {
             "model_name": challenger_model if status != "defended" else prior["model_name"],
+            "run_id": challenger_run_id if status != "defended" else prior["run_id"],
             "rmse": current_rmse,
             "r2": current_r2,
             "status": status,
@@ -144,8 +148,41 @@ def update_champions(
             "prior_rmse": prior_rmse,
             "pct_change": pct_change,
         }
+        
+  
+    output_dict = {
+            "champion_report": champion_report
+        }
+    
+    for target, info in champion_report.items():
+            champion_mn = info["model_name"]
+            champ_run_id = info.get("run_id")
+            
+            ref = "dev"
+            if champ_run_id:
+                try:
+                    run = client.get_run(champ_run_id)
+                    commit_hash = run.data.tags.get("lakefs_model_commit_hash")
+                    if commit_hash:
+                        ref = commit_hash
+                except Exception as e:
+                    print(f"Warning: could not load champions: {e}")
 
-    return champion_report
+            source_uri = f"lakefs://{config['repo']}/{ref}/processed/{champion_mn}_model_metrics/model.joblib"
+            features_uri = f"lakefs://{config['repo']}/{ref}/processed/{champion_mn}_model_metrics/feature_names.joblib"
+            
+            try:
+                with lakefs_fs.open(source_uri, "rb") as f:
+                    model_obj = joblib.load(f)
+                    
+                with lakefs_fs.open(features_uri, "rb") as f:
+                    features_obj = joblib.load(f)
+                         
+                output_dict[f"{target}"] = model_obj
+                output_dict[f"{target}_features"] = features_obj
+            except Exception as e:
+                print(f"Failed to read champion model/features for {target} at ref {ref}: {e}")
+    return output_dict
 
 
 def _log_champion(

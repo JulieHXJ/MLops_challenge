@@ -75,15 +75,14 @@ def create_champion_assets(experiment_cfg: dict):
                     "cv_metrics": cv_metrics,
                 })
 
-        champion_report = update_champions(client, experiment_results, targets)
+        output_dict = update_champions(client, experiment_results, targets, config, fs)
 
-        # Surface champion report in Dagster asset metadata
         context.add_output_metadata({
             target: format_meta(info)
-            for target, info in champion_report.items()
+            for target, info in output_dict["champion_report"].items()
         })
 
-        return champion_report
+        return output_dict
 
     return [champion_selector]
 
