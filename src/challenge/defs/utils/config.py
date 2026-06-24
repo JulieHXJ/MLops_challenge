@@ -49,7 +49,7 @@ QUALITY_FLAG_FILTERS = {
 }
 
 
-REGISTERED_MODEL_PREFIX = "InjectionMolding"
+REGISTERED_MODEL_PREFIX = "MaterialChampion"
 
 # RMSE is lower-better. Register only if rmse <= this threshold.
 MAX_RMSE_TO_REGISTER = 100.0
@@ -106,6 +106,27 @@ class FeatureGroups:
         "f090_mean_y", "f090_std_y", "f090_max_y",
         "f090_min_y", "f090_auc", "f090_slope", "f090_knee_location",
     ]
+    HAND_PICKED = [
+        "f017_peak_x", "f017_slope",
+        "f071",
+        "f090_transition_start_temp",
+        "f054_low",
+        "f029",
+        "f008_low",
+        "f090_knee_location",
+        "f019",
+        "f073",
+        "f090_transition_end_temp",
+        "f024",
+        "f008_high",
+        "f033",
+        "f017_std_y",
+        "f012",
+        "f047",
+        "f093",
+        "f067",
+        "f017_min_y"
+    ]
     CURVE_ALL = F017_CURVE + F090_CURVE
 
 
@@ -130,12 +151,12 @@ FEATURE_SETS: dict[str, list[str]] = {
         + FeatureGroups.CURVE_ALL
     ),
     "graph_only": FeatureGroups.CURVE_ALL,
-    "hand_picked_linear": [
-        "f016", "f019", "f026", "f029", "f033",
-        "f049", "f062", "f071", "f073", "f074",
-        "f008_low", "f008_high", "f054_low", "f054_high",
-        "f017_mean_y", "f017_max_y", "f017_min_y", "f017_auc",
-    ],
+    # "hand_picked_linear": [
+    #     "f016", "f019", "f026", "f029", "f033",
+    #     "f049", "f062", "f071", "f073", "f074",
+    #     "f008_low", "f008_high", "f054_low", "f054_high",
+    #     "f017_mean_y", "f017_max_y", "f017_min_y", "f017_auc",
+    # ],
     # f021 / f085 are large-scale targets — try adding
     # ratio and interaction features that might capture
     # the variance driving those large magnitudes
@@ -150,6 +171,7 @@ FEATURE_SETS: dict[str, list[str]] = {
             "f026_f029_ratio",
         ]
     ),
+    "hand_picked": FeatureGroups.HAND_PICKED,
 }
 
 # ==================================================
@@ -186,7 +208,7 @@ MODEL_PARAMS: dict[str, dict] = {
     },
 
     "extra_trees": {
-        "n_estimators": 300,
+        "n_estimators": 7000,
         "max_depth": 3,
         "min_samples_leaf": 3,
         "random_state": RANDOM_STATE,
@@ -194,23 +216,23 @@ MODEL_PARAMS: dict[str, dict] = {
     },
 
     "random_forest": {
-        "n_estimators": 1000,
-        "max_depth": 4,
+        "n_estimators": 10000,
+        "max_depth": 3,
         "random_state": RANDOM_STATE,
         "n_jobs": -1,
     },
     # Deeper trees — f021/f085 may need more complex splits
     # to capture their variance
     "random_forest_deep": {
-        "n_estimators": 1000,
-        "max_depth": 8,
+        "n_estimators": 10000,
+        "max_depth": 5,
         "min_samples_leaf": 2,
         "random_state": RANDOM_STATE,
         "n_jobs": -1,
     },
 
     "xgboost": {
-        "n_estimators": 1000,
+        "n_estimators": 10000,
         "learning_rate": 0.05,
         "max_depth": 3,
         "subsample": 0.8,
@@ -236,7 +258,7 @@ MODEL_PARAMS: dict[str, dict] = {
     },
 
     "catboost": {
-        "iterations": 1500,
+        "iterations": 10000,
         "learning_rate": 0.05,
         "depth": 4,
         "loss_function": "MultiRMSE",
@@ -249,7 +271,7 @@ MODEL_PARAMS: dict[str, dict] = {
     # on small dataset (318 rows). l2_leaf_reg dampens
     # predictions on the large-magnitude targets
     "catboost_regularised": {
-        "iterations": 2000,
+        "iterations": 10000,
         "learning_rate": 0.03,
         "depth": 3,              # shallower → less overfit on 318 rows
         "l2_leaf_reg": 5.0,      # L2 on leaf values — key for large-scale targets
@@ -262,11 +284,11 @@ MODEL_PARAMS: dict[str, dict] = {
     # Wider + bagging — diversity helps when targets
     # have very different magnitudes
     "catboost_bagging": {
-        "iterations": 2000,
-        "learning_rate": 0.03,
-        "depth": 5,
+        "iterations": 10000,
+        "learning_rate": 0.005,
+        "depth": 3,
         "l2_leaf_reg": 3.0,
-        "bagging_temperature": 0.5,  # Bayesian bootstrap — good for small datasets
+        "bagging_temperature": 0.7,  # Bayesian bootstrap — good for small datasets
         "loss_function": "MultiRMSE",
         "eval_metric": "MultiRMSE",
         "random_seed": RANDOM_STATE,
@@ -370,6 +392,11 @@ ACTIVE_EXPERIMENTS: dict[str, dict] = {
         "model": "elastic_net_sparse",
         "feature_set": "all_engineered",
         "transform": standard_scaling("all_engineered"),
+    },
+    "linear_regression_hand_picked": {
+        "model": "linear_regression",
+        "feature_set": "hand_picked",
+        "transform": standard_scaling("hand_picked"),
     },
 }
 

@@ -1,11 +1,21 @@
 .PHONY: help install dagster mlflow api lakefs-start lakefs-stop clean test format dg notebook
 
-LIBOMP_PATH := /opt/homebrew/opt/libomp/lib
+LIBOMP_PATH := $(shell brew --prefix libomp)/lib
 
 LAKEFS_CONTAINER := lakefs
 LAKEFS_IMAGE := treeverse/lakefs:latest
 LAKEFS_PORT := 8000
 LAKEFS_SECRET ?= local-dev-secret
+
+MLFLOW_DB=sqlite:////Users/XiaojunHuang/Desktop/mlchallenge/mlflow.db
+MLFLOW_HOST=127.0.0.1
+MLFLOW_PORT=5000
+
+mlflow:
+	mlflow server \
+		--backend-store-uri $(MLFLOW_DB) \
+		--host $(MLFLOW_HOST) \
+		--port $(MLFLOW_PORT)
 
 help:
 	@echo "Available commands:"
@@ -40,7 +50,8 @@ dg-stop:
 # 	uv run mlflow ui --port 5000
 
 api:
-	DYLD_LIBRARY_PATH=$(LIBOMP_PATH):$$DYLD_LIBRARY_PATH uv run uvicorn challenge.api.main:app --reload --port 8001
+	DYLD_LIBRARY_PATH=$(LIBOMP_PATH):$$DYLD_LIBRARY_PATH \
+	uv run uvicorn challenge.api.main:app --reload --port 8001
 
 
 lakefs-start:

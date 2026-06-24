@@ -6,6 +6,7 @@ import shutil
 from mlflow.tracking import MlflowClient
 import joblib
 from lakefs_spec import LakeFSFileSystem
+from challenge.defs.utils.champion_model_registry import register_champion_model
 
 
 # Add improvement threshold to prevent CV noise from changing champions.
@@ -13,7 +14,7 @@ MIN_REL_IMPROVEMENT = 0.005  # 0.5%
 MIN_ABS_IMPROVEMENT = 1e-8
 PRIMARY_METRIC = "nrmse"
 
-CHAMPION_EXPERIMENT = "Champion Registry"
+CHAMPION_EXPERIMENT = "Champion Registry" # branch only for champion experimenting 
 ACCEPTED_MODEL_BRANCH = "dev"
 
 
@@ -79,7 +80,18 @@ def _log_metrics_clean(metrics: dict):
         if value is not None:
             mlflow.log_metric(key, value)
 
+def _tag_champion_registration(
+    client: MlflowClient,
+    run_id: str,
+    registration_info: dict,
+) -> None:
+    """Attach MLflow Model Registry info back to the Champion Registry run."""
+    if not registration_info:
+        return
 
+    for key, value in registration_info.items():
+        if value is not None:
+            client.set_tag(run_id, key, str(value))
 
 def promote_model_artifacts_to_dev(
     fs: LakeFSFileSystem,
@@ -162,6 +174,13 @@ def load_champions(client: MlflowClient) -> dict[str, dict]:
                     "artifact_branch",
                     ACCEPTED_MODEL_BRANCH,
                 ),
+                "registered_model_name": run.data.tags.get(
+                    "registered_model_name"
+                ),
+                "registered_model_version": run.data.tags.get(
+                    "registered_model_version"
+                ),
+                "model_uri": run.data.tags.get("model_uri"),
             }
 
 
@@ -220,7 +239,6 @@ def update_champions(
         if not candidates:
             champion_report[target] = {
                 "model_name": None,
-                "rmse": None,
                 "status": "no_valid_challenger",
             }
             continue
@@ -243,18 +261,17 @@ def update_champions(
             )
 
             champion_artifact_branch = ACCEPTED_MODEL_BRANCH
+            champion_model = challenger_model
+            champion_source_run_id = challenger_source_run_id
+            champion_metrics = challenger_metrics
 
-            registry_run_id = _log_champion(
+            champion_registry_run_id = _log_champion(
                 target=target,
                 model_name=challenger_model,
                 source_run_id=challenger_source_run_id,
                 metrics=challenger_metrics,
                 artifact_branch=champion_artifact_branch,
             )
-            champion_model = challenger_model
-            champion_source_run_id = challenger_source_run_id
-            champion_registry_run_id = registry_run_id
-            champion_metrics = challenger_metrics
 
         elif is_better(challenger_nrmse, prior[PRIMARY_METRIC]):
             status = "new_champion"
@@ -266,18 +283,17 @@ def update_champions(
             )
 
             champion_artifact_branch = ACCEPTED_MODEL_BRANCH
+            champion_model = challenger_model
+            champion_source_run_id = challenger_source_run_id
+            champion_metrics = challenger_metrics
 
-            registry_run_id = _log_champion(
+            champion_registry_run_id = _log_champion(
                 target=target,
                 model_name=challenger_model,
                 source_run_id=challenger_source_run_id,
                 metrics=challenger_metrics,
                 artifact_branch=champion_artifact_branch,
             )
-            champion_model = challenger_model
-            champion_source_run_id = challenger_source_run_id
-            champion_registry_run_id = registry_run_id
-            champion_metrics = challenger_metrics
 
         else:
             status = "defended"
@@ -294,6 +310,32 @@ def update_champions(
             champion_registry_run_id = prior["registry_run_id"]
             champion_metrics = prior
             champion_artifact_branch = prior.get("artifact_branch", ACCEPTED_MODEL_BRANCH)
+
+        # register model
+        registration_info = None
+        should_register = status in {"no_prior_champion", "new_champion"}
+
+        if status == "defended" and not prior.get("registered_model_name"):
+            should_register = True
+
+        if should_register:
+            registration_info = register_champion_model(
+                client=client,
+                fs=fs,
+                repo=cfgs["repo"],
+                target=target,
+                model_name=champion_model,
+                artifact_branch=champion_artifact_branch,
+                registry_run_id=champion_registry_run_id,
+                registered_model_prefix=cfgs["registered_model_prefix"],
+                alias="champion",
+            )
+
+            _tag_champion_registration(
+                client=client,
+                run_id=champion_registry_run_id,
+                registration_info=registration_info,
+            )
 
 
         prior_nrmse = prior[PRIMARY_METRIC] if prior else None
@@ -318,44 +360,10 @@ def update_champions(
             "challenger_nrmse": challenger_nrmse,
             "prior_nrmse": prior_nrmse,
             "pct_change": pct_change,
+            "registration": registration_info,
         }
-        
-    output_dict = {
-        "champion_report": champion_report
-    }
-
-    for target, info in champion_report.items():
-        champion_mn = info["model_name"]
-
-        if champion_mn is None:
-            continue
-
-        artifact_branch = info.get("artifact_branch", ACCEPTED_MODEL_BRANCH)
-
-        source_uri = (
-            f"lakefs://{cfgs['repo']}/{artifact_branch}/processed/{champion_mn}_model/model.joblib"
-        )
-
-        features_uri = (
-            f"lakefs://{cfgs['repo']}/{artifact_branch}/processed/{champion_mn}_model/feature_names.joblib"
-        )
-        
-        try:
-            with fs.open(source_uri, "rb") as f:
-                model_obj = joblib.load(f)
-                
-            with fs.open(features_uri, "rb") as f:
-                features_obj = joblib.load(f)
-                    
-            output_dict[f"{target}"] = model_obj
-            output_dict[f"{target}_features"] = features_obj
-        except Exception as e:
-            print(
-                f"Failed to read champion model/features for {target}. "
-                f"model={champion_mn}, branch={artifact_branch}: {e}"
-            )
             
-    return output_dict
+    return {"champion_report": champion_report}
 
 
 def _log_champion(
@@ -466,5 +474,16 @@ def format_meta(info):
 
     if info.get("challenger_nrmse") is not None:
         base += f" [challenger nrmse={info['challenger_nrmse']:.4g}]"
+
+    # registration info
+    registration = info.get("registration")
+
+    if registration:
+        base += (
+            f" [registered={registration['registered_model_name']}"
+            f" v{registration['registered_model_version']}"
+            f" @{registration['alias']}]"
+        )
+
 
     return f"{base} [{info['status']}]"

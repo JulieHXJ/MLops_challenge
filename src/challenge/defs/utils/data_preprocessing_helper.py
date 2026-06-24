@@ -15,9 +15,8 @@ def split_range_columns(df: pd.DataFrame) -> pd.DataFrame:
     data = df.copy()
 
     for col in RANGE_COLUMNS:
-        data[[f"{col}_low", f"{col}_high"]] = (
-            data[col].str.split("-", expand=True).astype(float)
-        )
+        data[[f"{col}_low", f"{col}_high"]] = data[col].str.split("-", expand=True).astype(float)
+        data[f"{col}_ratio"] = (data[f"{col}_low"] / data[f"{col}_high"])
 
     data = data.drop(columns=RANGE_COLUMNS)
 

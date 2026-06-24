@@ -1,5 +1,9 @@
-from pydantic import BaseModel, Field
-from typing import Optional, Dict, List
+
+
+from typing import Any, Dict, List, Optional
+
+from pydantic import BaseModel
+
 
 class MaterialInput(BaseModel):
     f002: float
@@ -7,7 +11,6 @@ class MaterialInput(BaseModel):
     f008: str
     f011: float
     f012: int
-    f014: Optional[float] = None
     f016: float
     f017: str
     f019: int
@@ -19,7 +22,6 @@ class MaterialInput(BaseModel):
     f047: float
     f049: float
     f054: str
-    f059: Optional[float] = None
     f062: float
     f063: float
     f067: float
@@ -32,9 +34,10 @@ class MaterialInput(BaseModel):
 
 
 class TargetModelInfo(BaseModel):
-    model_name: str
-    model_version: str
+    registered_model_name: str
+    model_version: str | None = None
     model_alias: str = "champion"
+    model_uri: str
 
 
 class PredictionResponse(BaseModel):
@@ -42,3 +45,14 @@ class PredictionResponse(BaseModel):
     models: Dict[str, TargetModelInfo]
     target_metrics: Optional[Dict[str, Dict[str, float]]] = None
     pvt_curve: Optional[List[Dict[str, float]]] = None
+
+
+class HealthResponse(BaseModel):
+    status: str
+    loaded_targets: List[str]
+    num_models: int
+
+
+class ModelInfoResponse(BaseModel):
+    strategy: str
+    models: Dict[str, TargetModelInfo]
