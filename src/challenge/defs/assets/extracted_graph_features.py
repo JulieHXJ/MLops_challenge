@@ -2,6 +2,7 @@
 
 import dagster as dg
 import pandas as pd
+from challenge.defs.utils.config import SEQUENCE_COLUMNS
 from challenge.defs.utils.curve_feature_engineering import CurveFeatureExtractor
 from challenge.defs.utils.metadata_helper import metadata_extractor
 
@@ -16,7 +17,7 @@ def added_graph_features(
     df = filtered_data.copy()
 
     df_features = extractor.transform(df)
-    df_features = df_features.drop(columns=["f017", "f090"], errors="ignore").copy()
+    df_features = df_features.drop(columns=SEQUENCE_COLUMNS, errors="ignore").copy()
 
     context.add_output_metadata(
         metadata={

@@ -2,31 +2,32 @@
 
 and settings used across the codebase.
 """
-from dagster_graphql.schema.pipelines import mode
-from git import diff
 
 RANGE_COLUMNS = ["f008", "f054"]
 SEQUENCE_COLUMNS = ["f017", "f090"]
 
-TARGETS = [
-    "f004",
-    "f009",
-    "f021",
-    "f031",
-    "f038",
-    "f044",
-    "f056",
-    "f068",
-    "f081",
-    "f085",
-]
-
 NON_FEATURE_COLUMNS = [
-    "source_file",
-    "flag_f012",
-    "f017",
-    "f090",
-]
+        "source_file",
+        "flag_f012",
+        "f017",
+        "f090",
+    ]
+
+DROP_COLUMNS_ALWAYS = [
+        "f052",
+        "f088",
+        "f005",
+    ]
+
+DROP_COLUMNS_AFTER_FILTER = [
+        "f014",
+        "f059",
+    ]
+
+
+# ==================================================
+# Filtering
+# ==================================================
 
 MANDATORY_FILTERS = {
     "f023": 0,
@@ -48,10 +49,6 @@ QUALITY_FLAG_FILTERS = {
 }
 
 
-RANDOM_STATE = 42
-TEST_SIZE = 0.2
-
-
 REGISTERED_MODEL_PREFIX = "InjectionMolding"
 
 # RMSE is lower-better. Register only if rmse <= this threshold.
@@ -70,6 +67,7 @@ To run a new experiment:
 # ==================================================
 
 RANDOM_STATE = 42
+TEST_SIZE = 0.2
 
 TARGETS = [
     "f004",
@@ -84,10 +82,6 @@ TARGETS = [
     "f085",
 ]
 
-# ==================================================
-# Feature sets
-# — Add new sets here; reference them in ACTIVE_EXPERIMENTS
-# ==================================================
 # ==================================================
 # Feature sets
 # — Add new sets here; reference them in ACTIVE_EXPERIMENTS
@@ -279,6 +273,11 @@ MODEL_PARAMS: dict[str, dict] = {
         "verbose": False,
         "allow_writing_files": False,
     },
+
+
+
+    
+
 }
 
 
@@ -359,7 +358,6 @@ ACTIVE_EXPERIMENTS: dict[str, dict] = {
         "feature_set": "all_engineered",
         "transform": no_scaling(),
     },
-
     # ── Round 2: linear with stronger regularisation ────────────────────
     # f021/f085 might be partially linear — ridge_strong
     # pushes harder to avoid fitting the large-value noise

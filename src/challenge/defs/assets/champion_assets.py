@@ -8,6 +8,8 @@ from lakefs_spec import LakeFSFileSystem
 import joblib
 import concurrent.futures
 
+
+
 def create_champion_assets(experiment_cfg: dict):
     model_names = list(experiment_cfg.keys())
     targets = list(experiment_cfg.values())[0]["targets"]  # same targets across models
@@ -22,6 +24,7 @@ def create_champion_assets(experiment_cfg: dict):
         """Compare all models per target, crown champion per target."""
 
         client = MlflowClient()
+        
         config = get_lakefs_config()
         fs = LakeFSFileSystem(
             host=config["endpoint"],
@@ -41,39 +44,63 @@ def create_champion_assets(experiment_cfg: dict):
         latest_runs_by_branch = {}
         for r in all_runs:
             branch = r.data.tags.get("lakefs_branch")
-            if branch and branch not in latest_runs_by_branch:
+            run_role = r.data.tags.get("run_role")
+
+            if (
+                branch
+                and run_role == "model_training_parent"
+                and branch not in latest_runs_by_branch
+            ):
                 latest_runs_by_branch[branch] = r.info.run_id
 
         # Concurrently fetch cv_metrics from LakeFS
         def fetch_metrics(mn):
             # We fetch from the dev branch since we promoted them there
-            uri = f"lakefs://{config['repo']}/dev/processed/{mn}_model/cv_metrics.joblib"
+            uri = f"lakefs://{config['repo']}/{mn}/processed/{mn}_model/cv_metrics.joblib"
             try:
                 with fs.open(uri, "rb") as f:
                     cv_metrics = joblib.load(f)
-                return mn, cv_metrics
+
+                if not cv_metrics:
+                    raise ValueError(f"Empty cv_metrics for {mn}")
+
+                return mn, cv_metrics, None
+
             except Exception as e:
-                print(f"DEBUG: Failed to load metrics for {mn}: {e}")
-                return mn, {}
+                return mn, None, str(e)
 
         # Build experiment_results list concurrently
         experiment_results = []
+        skipped_models = {}
         with concurrent.futures.ThreadPoolExecutor(max_workers=10) as executor:
-            future_to_mn = {executor.submit(fetch_metrics, mn): mn for mn in model_names}
+            future_to_mn = {
+                executor.submit(fetch_metrics, mn): mn
+                for mn in model_names
+            }
+
             for fut in concurrent.futures.as_completed(future_to_mn):
                 mn = future_to_mn[fut]
-                try:
-                    mn, cv_metrics = fut.result()
-                except Exception as e:
-                    print(f"DEBUG: Exception in thread for {mn}: {e}")
-                    cv_metrics = {}
-                
+
+                mn, cv_metrics, error = fut.result()
+
+                if error:
+                    skipped_models[mn] = error
+                    continue
+
                 run_id = latest_runs_by_branch.get(mn)
-                experiment_results.append({
-                    "model_name": mn,
-                    "run_id": run_id,
-                    "cv_metrics": cv_metrics,
-                })
+
+                experiment_results.append(
+                    {
+                        "model_name": mn,
+                        "run_id": run_id,
+                        "cv_metrics": cv_metrics,
+                    }
+                )
+        
+        if not experiment_results:
+            raise RuntimeError(
+                f"No valid model metrics found. Skipped models: {skipped_models}"
+            )
 
         output_dict = update_champions(client, experiment_results, targets, config, fs)
 

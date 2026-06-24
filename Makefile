@@ -26,7 +26,9 @@ install:
 	uv sync
 
 dagster:
-	DYLD_LIBRARY_PATH=$(LIBOMP_PATH):$$DYLD_LIBRARY_PATH uv run dg dev
+	uv run mlflow ui --host 127.0.0.1 --port 5000 & \
+	sleep 3; \
+	DYLD_LIBRARY_PATH=$$(brew --prefix libomp)/lib:$$DYLD_LIBRARY_PATH uv run dg dev
 
 dg: dagster
 
@@ -34,8 +36,8 @@ dg-stop:
 	-@pkill -f "dg dev" || true
 	-@pkill -f "dagster dev" || true
 
-mlflow:
-	uv run mlflow ui --port 5000
+# mlflow:
+# 	uv run mlflow ui --port 5000
 
 api:
 	DYLD_LIBRARY_PATH=$(LIBOMP_PATH):$$DYLD_LIBRARY_PATH uv run uvicorn challenge.api.main:app --reload --port 8001
