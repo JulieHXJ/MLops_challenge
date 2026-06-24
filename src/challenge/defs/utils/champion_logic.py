@@ -115,7 +115,6 @@ def update_champions(
             _log_champion(
                 target, challenger_model, challenger_rmse, challenger_r2, challenger_run_id
             )
-            _register_model_as_champion(client, challenger_run_id, target)
 
         elif challenger_rmse < prior["rmse"]:
             # Challenger wins — demote old champion, promote new
@@ -124,7 +123,6 @@ def update_champions(
             _log_champion(
                 target, challenger_model, challenger_rmse, challenger_r2, challenger_run_id
             )
-            _register_model_as_champion(client, challenger_run_id, target)
 
         else:
             # Champion holds
@@ -132,14 +130,6 @@ def update_champions(
             _log_challenger(
                 target, challenger_model, challenger_rmse, challenger_r2, challenger_run_id, prior
             )
-            
-            # Check if it's already in the MLflow Model Registry, backfill if missing
-            try:
-                client.get_model_version_by_alias(f"predict_{target}", "champion")
-            except Exception:
-                print(f"Backfilling missing MLflow registry entry for {target}")
-                _register_model_as_champion(client, prior["run_id"], target)
-
 
         current_rmse = challenger_rmse if status != "defended" else prior["rmse"]
         current_r2 = challenger_r2 if status != "defended" else prior["r2"]
@@ -177,8 +167,8 @@ def update_champions(
                 except Exception as e:
                     print(f"Warning: could not load champions: {e}")
 
-            source_uri = f"lakefs://{config['repo']}/{ref}/processed/{champion_mn}_model_metrics/model.joblib"
-            features_uri = f"lakefs://{config['repo']}/{ref}/processed/{champion_mn}_model_metrics/feature_names.joblib"
+            source_uri = f"lakefs://{config['repo']}/{ref}/processed/{champion_mn}_model/model.joblib"
+            features_uri = f"lakefs://{config['repo']}/{ref}/processed/{champion_mn}_model/feature_names.joblib"
             
             try:
                 with lakefs_fs.open(source_uri, "rb") as f:
@@ -248,21 +238,3 @@ def format_meta(info):
     if info.get("pct_change") is not None:
         base += f" [change: {info['pct_change']:+.5f}%]"
     return f"{base} [{info['status']}]"
-
-
-def _register_model_as_champion(client: MlflowClient, run_id: str, target: str):
-    """Registers the model from the winning run into the MLflow Model Registry."""
-    # We name the registered model based on the target it predicts
-    registered_model_name = f"predict_{target}"
-    model_uri = f"runs:/{run_id}/model"
-    
-    try:
-        # Register a new version of this model in the registry
-        mv = mlflow.register_model(model_uri, registered_model_name)
-        
-        # Give this specific version the 'champion' alias
-        client.set_registered_model_alias(registered_model_name, "champion", mv.version)
-        print(f"Successfully registered {registered_model_name} v{mv.version} as the new Champion!")
-        
-    except Exception as e:
-        print(f"Failed to register model in MLflow Registry: {e}")

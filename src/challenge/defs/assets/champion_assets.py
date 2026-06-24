@@ -47,7 +47,7 @@ def create_champion_assets(experiment_cfg: dict):
         # Concurrently fetch cv_metrics from LakeFS
         def fetch_metrics(mn):
             # We fetch from the dev branch since we promoted them there
-            uri = f"lakefs://{config['repo']}/dev/processed/{mn}_model_metrics/cv_metrics.joblib"
+            uri = f"lakefs://{config['repo']}/dev/processed/{mn}_model/cv_metrics.joblib"
             try:
                 with fs.open(uri, "rb") as f:
                     cv_metrics = joblib.load(f)

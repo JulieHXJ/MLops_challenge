@@ -64,7 +64,10 @@ def create_model_assets(
                 )
             },
             io_manager_key="lakefs_io_manager",
-            metadata={"lakefs_branch": model_name},
+            metadata={
+                "lakefs_branch": model_name,
+                "promote_to": "dev"
+            },
         )
         def train_model(
             context: dg.AssetExecutionContext,
