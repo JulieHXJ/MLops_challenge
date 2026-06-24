@@ -3,6 +3,10 @@ import dagster as dg
 from mlflow.tracking import MlflowClient
 from challenge.defs.utils.champion_logic import update_champions, format_meta
 from challenge.defs.utils.config import experiment
+from challenge.defs.utils.lakefs_helper import get_lakefs_config
+from lakefs_spec import LakeFSFileSystem
+import joblib
+import concurrent.futures
 
 def create_champion_assets(experiment_cfg: dict):
     model_names = list(experiment_cfg.keys())
@@ -11,15 +15,11 @@ def create_champion_assets(experiment_cfg: dict):
     @dg.asset(
         name="champion_selector",
         group_name="target_wise_champions",
-        deps=[f"{mn}_model_metrics" for mn in model_names],
+        deps=[f"{mn}_model" for mn in model_names],
         io_manager_key="lakefs_io_manager"
     )
     def champion_selector(context: dg.AssetExecutionContext):
         """Compare all models per target, crown champion per target."""
-        from challenge.defs.utils.lakefs_helper import get_lakefs_config
-        from lakefs_spec import LakeFSFileSystem
-        import joblib
-        import concurrent.futures
 
         client = MlflowClient()
         config = get_lakefs_config()
