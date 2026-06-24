@@ -33,7 +33,8 @@ def get_lakefs_config() -> dict:
         "access_key_id": os.getenv("LAKEFS_ACCESS_KEY_ID"),
         "secret_access_key": os.getenv("LAKEFS_SECRET_ACCESS_KEY"),
         "repo": os.getenv("LAKEFS_REPO"),
-        "branch": os.getenv("LAKEFS_BRANCH"),  # TODO
+        "branch": os.getenv("LAKEFS_BRANCH"),
+        "registered_model_prefix": os.getenv("REGISTERED_MODEL_PREFIX"),
     }
 
     missing = [key for key, value in config.items() if not value]

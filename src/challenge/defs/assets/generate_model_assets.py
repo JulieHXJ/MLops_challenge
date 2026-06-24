@@ -1,10 +1,7 @@
 """Generate model assets."""
 
 import os
-
-import dagster as dg
-import mlflow
-import os
+import joblib
 
 import dagster as dg
 import mlflow
@@ -25,6 +22,8 @@ from sklearn.linear_model import LinearRegression
 from sklearn.ensemble import ExtraTreesRegressor
 from sklearn.linear_model import ElasticNet, Ridge
 from challenge.defs.utils.config import experiment
+from lakefs_spec import LakeFSFileSystem
+from challenge.defs.utils.lakefs_helper import get_lakefs_config
 
 mlflow.set_tracking_uri(
     os.environ.get("MLFLOW_TRACKING_URI", "http://localhost:5000")
@@ -49,20 +48,10 @@ MODEL_REGISTRY = {
     "catboost_regularised": CatBoostRegressor,
 }
 
-
-
-
 def create_model_assets(
     experiment_cfg: dict,
 ):
     """Create Model Assets."""
-
-    mlflow.set_tracking_uri(
-        os.environ.get("MLFLOW_TRACKING_URI", "http://localhost:5000")
-    )
-    mlflow.set_experiment("Model Training and Evaluation")
-    mlflow.autolog()
-
     assets = []
 
     for experiment_name, model_cfg in experiment_cfg.items():
@@ -140,12 +129,45 @@ def create_model_assets(
                     X_train,
                     _model_cfg.get("transformation", {}),
                 )
+                feature_names = list(X_processed.columns)
+                target_names = list(y.columns)
 
                 model = build_estimator(_estimator_cls, _model_cfg["params"])
                 model.fit(X_processed, y_train)
 
-                mlflow.sklearn.log_model(model, "model")
-                mlflow.log_dict(_model_cfg, "experiment_config.json")
+                # save the transformer for API!
+                config = get_lakefs_config()
+
+                fs = LakeFSFileSystem(
+                    host=config["endpoint"],
+                    username=config["access_key_id"],
+                    password=config["secret_access_key"],
+                )
+
+                artifact_base_uri = (
+                    f"lakefs://{config['repo']}/{_experiment_name}/processed/{_experiment_name}_model"
+                )
+
+                with fs.open(f"{artifact_base_uri}/model.joblib", "wb") as f:
+                    joblib.dump(model, f)
+
+                with fs.open(f"{artifact_base_uri}/transformer.joblib", "wb") as f:
+                    joblib.dump(transformer, f)
+
+                with fs.open(f"{artifact_base_uri}/feature_names.joblib", "wb") as f:
+                    joblib.dump(feature_names, f)
+
+                with fs.open(f"{artifact_base_uri}/target_names.joblib", "wb") as f:
+                    joblib.dump(target_names, f)
+
+                with fs.open(f"{artifact_base_uri}/cv_metrics.joblib", "wb") as f:
+                    joblib.dump(cv_metrics, f)
+
+                with fs.open(f"{artifact_base_uri}/fold_metrics.joblib", "wb") as f:
+                    joblib.dump(fold_metrics, f)
+
+                # mlflow.sklearn.log_model(model, "model")
+                # mlflow.log_dict(_model_cfg, "experiment_config.json")
 
                 result = {
                     "model": model,
@@ -158,6 +180,7 @@ def create_model_assets(
                     "model_type": _model_type,
                     "feature_set": _model_cfg["feature_set"],
                     "model_cfg": _model_cfg,
+                    "artifact_base_uri": artifact_base_uri,
                 }
 
                 run = mlflow.active_run()
@@ -168,6 +191,15 @@ def create_model_assets(
                             "experiment": _experiment_name,
                             "model_type": _model_type,
                             "feature_set": _model_cfg["feature_set"],
+                            "artifact_base_uri": artifact_base_uri,
+                            "saved_artifacts": [
+                                "model.joblib",
+                                "transformer.joblib",
+                                "feature_names.joblib",
+                                "target_names.joblib",
+                                "cv_metrics.joblib",
+                                "fold_metrics.joblib",
+                            ],
                         }
                     )
 
