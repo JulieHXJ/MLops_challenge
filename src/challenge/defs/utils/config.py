@@ -2,24 +2,9 @@
 
 and settings used across the codebase.
 """
-from dagster_graphql.schema.pipelines import mode
-from git import diff
 
 RANGE_COLUMNS = ["f008", "f054"]
 SEQUENCE_COLUMNS = ["f017", "f090"]
-
-TARGETS = [
-    "f004",
-    "f009",
-    "f021",
-    "f031",
-    "f038",
-    "f044",
-    "f056",
-    "f068",
-    "f081",
-    "f085",
-]
 
 NON_FEATURE_COLUMNS = [
         "source_file",
@@ -64,10 +49,6 @@ QUALITY_FLAG_FILTERS = {
 }
 
 
-RANDOM_STATE = 42
-TEST_SIZE = 0.2
-
-
 REGISTERED_MODEL_PREFIX = "InjectionMolding"
 
 # RMSE is lower-better. Register only if rmse <= this threshold.
@@ -86,6 +67,7 @@ To run a new experiment:
 # ==================================================
 
 RANDOM_STATE = 42
+TEST_SIZE = 0.2
 
 TARGETS = [
     "f004",
@@ -104,10 +86,7 @@ TARGETS = [
 # Feature sets
 # — Add new sets here; reference them in ACTIVE_EXPERIMENTS
 # ==================================================
-# ==================================================
-# Feature sets
-# — Add new sets here; reference them in ACTIVE_EXPERIMENTS
-# ==================================================
+
 
 class FeatureGroups:
     NUMERIC_BASE = [
@@ -422,9 +401,6 @@ def build_experiment(active: dict[str, dict]) -> dict[str, dict]:
             "transformation": spec["transform"],
         }
     return built
-
-
-experiment = build_experiment(ACTIVE_EXPERIMENTS)
 
 
 experiment = build_experiment(ACTIVE_EXPERIMENTS)

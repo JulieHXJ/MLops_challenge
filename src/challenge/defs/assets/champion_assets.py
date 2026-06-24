@@ -56,7 +56,7 @@ def create_champion_assets(experiment_cfg: dict):
         # Concurrently fetch cv_metrics from LakeFS
         def fetch_metrics(mn):
             # We fetch from the dev branch since we promoted them there
-            uri = f"lakefs://{config['repo']}/dev/processed/{mn}_model_metrics/cv_metrics.joblib"
+            uri = f"lakefs://{config['repo']}/{mn}/processed/{mn}_model/cv_metrics.joblib"
             try:
                 with fs.open(uri, "rb") as f:
                     cv_metrics = joblib.load(f)
@@ -64,9 +64,15 @@ def create_champion_assets(experiment_cfg: dict):
                 if not cv_metrics:
                     raise ValueError(f"Empty cv_metrics for {mn}")
                 
-                print(f"\n===== {mn} cv_metrics keys =====")
-                print(list(cv_metrics.keys())[:80])
-                print("Has nrmse keys:", [k for k in cv_metrics.keys() if "nrmse" in k][:20])
+                # debugging
+                nrmse_keys = [
+                    key
+                    for key in cv_metrics.keys()
+                    if "nrmse" in key
+                ]
+                print(f"\n===== {mn} challenger cv_metrics keys =====")
+                print("Read challenger metrics from:", uri)
+                print("Has nrmse keys:", nrmse_keys[:20])
 
                 return mn, cv_metrics, None
 

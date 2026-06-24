@@ -1,26 +1,25 @@
 """Champion/challenger logic per target column."""
-
+import os
 import numpy as np
 import mlflow
+import shutil
 from mlflow.tracking import MlflowClient
 import joblib
 from lakefs_spec import LakeFSFileSystem
 
-
-
-
-CHAMPION_EXPERIMENT = "Champion Registry"
 
 # Add improvement threshold to prevent CV noise from changing champions.
 MIN_REL_IMPROVEMENT = 0.005  # 0.5%
 MIN_ABS_IMPROVEMENT = 1e-8
 PRIMARY_METRIC = "nrmse"
 
+CHAMPION_EXPERIMENT = "Champion Registry"
+ACCEPTED_MODEL_BRANCH = "dev"
 
 
 def is_better(new_rmse: float, old_rmse: float) -> bool:
-    new_score = _safe_float(new_score)
-    old_score = _safe_float(old_score)
+    new_score = _safe_float(new_rmse)
+    old_score = _safe_float(old_rmse)
 
     if new_score is None or old_score is None:
         return False
@@ -80,32 +79,48 @@ def _log_metrics_clean(metrics: dict):
         if value is not None:
             mlflow.log_metric(key, value)
 
-def _r2_key(target: str) -> str:
-    """Consistent metric key for per-target CV R2."""
-    return f"cv_r2_{target}_mean"
+
+
+def promote_model_artifacts_to_dev(
+    fs: LakeFSFileSystem,
+    repo: str,
+    model_name: str,
+) -> None:
+    """Copy accepted challenger model artifacts from experiment branch to dev."""
+
+    source_dir = (
+        f"lakefs://{repo}/{model_name}/processed/{model_name}_model"
+    )
+
+    target_dir = (
+        f"lakefs://{repo}/{ACCEPTED_MODEL_BRANCH}/processed/{model_name}_model"
+    )
+
+    files = fs.ls(source_dir)
+
+    for file_info in files:
+        if file_info.get("type") != "file":
+            continue
+
+        file_name = os.path.basename(file_info["name"])
+
+        source_uri = f"{source_dir}/{file_name}"
+        target_uri = f"{target_dir}/{file_name}"
+
+        with fs.open(source_uri, "rb") as src:
+            with fs.open(target_uri, "wb") as dst:
+                shutil.copyfileobj(src, dst)
+
+    print(
+        f"Promoted model artifacts for {model_name} "
+        f"from branch {model_name} to {ACCEPTED_MODEL_BRANCH}."
+    )
+
+
+
 
 def load_champions(client: MlflowClient) -> dict[str, dict]:
-    """
-    Load current champions from MLflow tags.
-
-    Returns:
-        {
-            target_name: {
-                "model_name": str,
-                "rmse": float,
-                "rmse_std": float | None,
-                "mae": float | None,
-                "mae_std": float | None,
-                "r2": float | None,
-                "r2_std": float | None,
-                "nrmse": float | None,
-                "nrmse_std": float | None,
-                "run_id": str,          # champion registry run id
-                "source_run_id": str,   # original model training run id
-            },
-            ...
-        }
-    """
+    """Load current champions from the Champion Registry experiment."""
     champions = {}
 
     try:
@@ -142,6 +157,11 @@ def load_champions(client: MlflowClient) -> dict[str, dict]:
                 "r2_std": _safe_float(run.data.metrics.get("r2_std")),
                 "registry_run_id": run.info.run_id,
                 "source_run_id": run.data.tags.get("source_run_id"),
+                # Old accepted champion artifact is assumed to be in dev.
+                "artifact_branch": run.data.tags.get(
+                    "artifact_branch",
+                    ACCEPTED_MODEL_BRANCH,
+                ),
             }
 
 
@@ -192,7 +212,7 @@ def update_champions(
             candidates.append(
                 {
                     "model_name": result["model_name"],
-                    "run_id": result.get("run_id"),
+                    "source_run_id": result.get("run_id"),
                     "metrics": metrics,
                 }
             )
@@ -207,7 +227,7 @@ def update_champions(
 
         best = min(candidates, key=lambda c: c["metrics"][PRIMARY_METRIC])
         challenger_model = best["model_name"]
-        challenger_run_id = best["run_id"]
+        challenger_source_run_id = best["source_run_id"]
         challenger_metrics = best["metrics"]
         challenger_nrmse = challenger_metrics[PRIMARY_METRIC]
 
@@ -216,45 +236,64 @@ def update_champions(
         if prior is None:
             # No prior champion — crown immediately
             status = "no_prior_champion"
+            promote_model_artifacts_to_dev(
+                fs=fs,
+                repo=cfgs["repo"],
+                model_name=challenger_model,
+            )
+
+            champion_artifact_branch = ACCEPTED_MODEL_BRANCH
+
             registry_run_id = _log_champion(
                 target=target,
                 model_name=challenger_model,
-                source_run_id=challenger_run_id,
+                source_run_id=challenger_source_run_id,
                 metrics=challenger_metrics,
+                artifact_branch=champion_artifact_branch,
             )
             champion_model = challenger_model
-            champion_source_run_id = challenger_run_id
+            champion_source_run_id = challenger_source_run_id
             champion_registry_run_id = registry_run_id
             champion_metrics = challenger_metrics
 
         elif is_better(challenger_nrmse, prior[PRIMARY_METRIC]):
             status = "new_champion"
-            _demote_champion(client, prior["run_id"])
+            _demote_champion(client, prior["registry_run_id"])
+            promote_model_artifacts_to_dev(
+                fs=fs,
+                repo=cfgs["repo"],
+                model_name=challenger_model,
+            )
+
+            champion_artifact_branch = ACCEPTED_MODEL_BRANCH
 
             registry_run_id = _log_champion(
                 target=target,
                 model_name=challenger_model,
-                source_run_id=challenger_run_id,
+                source_run_id=challenger_source_run_id,
                 metrics=challenger_metrics,
+                artifact_branch=champion_artifact_branch,
             )
             champion_model = challenger_model
-            champion_source_run_id = challenger_run_id
+            champion_source_run_id = challenger_source_run_id
             champion_registry_run_id = registry_run_id
             champion_metrics = challenger_metrics
 
         else:
             status = "defended"
-            registry_run_id = _log_challenger(
+            _log_challenger(
                 target=target,
                 model_name=challenger_model,
-                source_run_id=challenger_run_id,
+                source_run_id=challenger_source_run_id,
                 challenger_metrics=challenger_metrics,
                 champion=prior,
             )
-            champion_model = challenger_model
-            champion_source_run_id = challenger_run_id
-            champion_registry_run_id = registry_run_id
-            champion_metrics = challenger_metrics
+
+            champion_model = prior["model_name"]
+            champion_source_run_id = prior["source_run_id"]
+            champion_registry_run_id = prior["registry_run_id"]
+            champion_metrics = prior
+            champion_artifact_branch = prior.get("artifact_branch", ACCEPTED_MODEL_BRANCH)
 
 
         prior_nrmse = prior[PRIMARY_METRIC] if prior else None
@@ -262,13 +301,22 @@ def update_champions(
         pct_change = ((current_nrmse - prior_nrmse) / prior_nrmse * 100) if prior_nrmse else None
 
         champion_report[target] = {
-            "model_name": challenger_model if status != "defended" else prior["model_name"],
-            "run_id": challenger_run_id if status != "defended" else prior["run_id"],
-            "rmse": current_nrmse,
+            "model_name": champion_model,
+            "source_run_id": champion_source_run_id,
+            "registry_run_id": champion_registry_run_id,
+            "artifact_branch": champion_artifact_branch,
+            "nrmse": current_nrmse,
+            "nrmse_std": champion_metrics.get("nrmse_std"),
+            "rmse": champion_metrics.get("rmse"),
+            "rmse_std": champion_metrics.get("rmse_std"),
+            "mae": champion_metrics.get("mae"),
+            "mae_std": champion_metrics.get("mae_std"),
+            "r2": champion_metrics.get("r2"),
+            "r2_std": champion_metrics.get("r2_std"),
             "status": status,
             "challenger_model": challenger_model,
-            "challenger_rmse": challenger_nrmse,
-            "prior_rmse": prior_nrmse,
+            "challenger_nrmse": challenger_nrmse,
+            "prior_nrmse": prior_nrmse,
             "pct_change": pct_change,
         }
         
@@ -278,20 +326,19 @@ def update_champions(
 
     for target, info in champion_report.items():
         champion_mn = info["model_name"]
-        champ_run_id = info.get("_run_id")
-        
-        ref = "dev"
-        if champ_run_id:
-            try:
-                run = client.get_run(champ_run_id)
-                commit_hash = run.data.tags.get("lakefs_model_commit_hash")
-                if commit_hash:
-                    ref = commit_hash
-            except Exception as e:
-                print(f"Warning: could not load champions: {e}")
 
-        source_uri = f"lakefs://{cfgs['repo']}/{ref}/processed/{champion_mn}_model_metrics/model.joblib"
-        features_uri = f"lakefs://{cfgs['repo']}/{ref}/processed/{champion_mn}_model_metrics/feature_names.joblib"
+        if champion_mn is None:
+            continue
+
+        artifact_branch = info.get("artifact_branch", ACCEPTED_MODEL_BRANCH)
+
+        source_uri = (
+            f"lakefs://{cfgs['repo']}/{artifact_branch}/processed/{champion_mn}_model/model.joblib"
+        )
+
+        features_uri = (
+            f"lakefs://{cfgs['repo']}/{artifact_branch}/processed/{champion_mn}_model/feature_names.joblib"
+        )
         
         try:
             with fs.open(source_uri, "rb") as f:
@@ -303,7 +350,10 @@ def update_champions(
             output_dict[f"{target}"] = model_obj
             output_dict[f"{target}_features"] = features_obj
         except Exception as e:
-            print(f"Failed to read champion model/features for {target} at ref {ref}: {e}")
+            print(
+                f"Failed to read champion model/features for {target}. "
+                f"model={champion_mn}, branch={artifact_branch}: {e}"
+            )
             
     return output_dict
 
@@ -313,15 +363,17 @@ def _log_champion(
     model_name: str,
     source_run_id: str | None,
     metrics: dict,
+    artifact_branch: str,
 ):
     """Write a champion entry to the Champion Registry experiment."""
-    with mlflow.start_run(run_name=f"champion_{target}"):
+    with mlflow.start_run(run_name=f"champion_{target}") as run:
         _set_tags_clean({
             "role": "champion",
             "target": target,
             "model_name": model_name,
             "source_run_id": source_run_id,
             "primary_metric": PRIMARY_METRIC,
+            "artifact_branch": artifact_branch,
         })
 
         _log_metrics_clean(

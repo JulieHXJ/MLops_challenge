@@ -10,6 +10,7 @@ import dagster as dg
 import mlflow
 
 from xgboost import XGBRegressor
+from sklearn.model_selection import train_test_split
 
 try:
     from catboost import CatBoostRegressor
@@ -23,7 +24,6 @@ from challenge.defs.utils.transformation_helper import fit_transform_features
 from sklearn.linear_model import LinearRegression
 from sklearn.ensemble import ExtraTreesRegressor
 from sklearn.linear_model import ElasticNet, Ridge
-from catboost import CatBoostRegressor
 from challenge.defs.utils.config import experiment
 
 mlflow.set_tracking_uri(
@@ -86,7 +86,10 @@ def create_model_assets(
                 )
             },
             io_manager_key="lakefs_io_manager",
-            metadata={"lakefs_branch": experiment_name},
+            metadata={
+                "lakefs_branch": experiment_name,
+                "promote_to": "dev"
+            },
         )
         def train_model(
             context: dg.AssetExecutionContext,
@@ -141,15 +144,6 @@ def create_model_assets(
                     )
 
 
-
-
-
-
-
-
-
-
-
                 # Log per-fold metrics as nested runs
                 for fold_idx, fm in enumerate(fold_metrics):
                     with mlflow.start_run(run_name=f"fold_{fold_idx + 1}", nested=True):
@@ -159,15 +153,22 @@ def create_model_assets(
                 # Log aggregated CV metrics to parent run
                 mlflow.log_metrics(cv_metrics)
 
+
+                # Adding split before Training
+                X_train, X_val, y_train, y_val = train_test_split(
+                    X_raw, y, test_size=0.3, random_state=42
+                )
+
                 # ── 2. Final model: fit transformer + model on ALL data ──────
                 X_processed, transformer = fit_transform_features(
-                    X_raw,
+                    X_train,
                     _model_cfg.get("transformation", {}),
                 )
 
                 model = build_estimator(_estimator_cls, _model_cfg["params"])
-                model.fit(X_processed, y)
+                model.fit(X_processed, y_train)
 
+                mlflow.sklearn.log_model(model, "model")
                 mlflow.log_dict(_model_cfg, "experiment_config.json")
 
                 result = {
