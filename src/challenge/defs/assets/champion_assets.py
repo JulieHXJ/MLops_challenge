@@ -63,16 +63,6 @@ def create_champion_assets(experiment_cfg: dict):
 
                 if not cv_metrics:
                     raise ValueError(f"Empty cv_metrics for {mn}")
-                
-                # debugging
-                nrmse_keys = [
-                    key
-                    for key in cv_metrics.keys()
-                    if "nrmse" in key
-                ]
-                print(f"\n===== {mn} challenger cv_metrics keys =====")
-                print("Read challenger metrics from:", uri)
-                print("Has nrmse keys:", nrmse_keys[:20])
 
                 return mn, cv_metrics, None
 

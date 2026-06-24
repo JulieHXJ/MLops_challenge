@@ -87,7 +87,6 @@ TARGETS = [
 # — Add new sets here; reference them in ACTIVE_EXPERIMENTS
 # ==================================================
 
-
 class FeatureGroups:
     NUMERIC_BASE = [
         "f002", "f007", "f016", "f019",
@@ -274,6 +273,11 @@ MODEL_PARAMS: dict[str, dict] = {
         "verbose": False,
         "allow_writing_files": False,
     },
+
+
+
+    
+
 }
 
 
@@ -354,7 +358,6 @@ ACTIVE_EXPERIMENTS: dict[str, dict] = {
         "feature_set": "all_engineered",
         "transform": no_scaling(),
     },
-
     # ── Round 2: linear with stronger regularisation ────────────────────
     # f021/f085 might be partially linear — ridge_strong
     # pushes harder to avoid fitting the large-value noise

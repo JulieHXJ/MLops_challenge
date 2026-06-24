@@ -148,7 +148,7 @@ def cross_validate_multioutput_model(
     fold_metrics = []
 
     # Use full target scale only for metric normalization.
-    target_scales = y.std(ddof=0).replace(0, np.nan).to_dict()
+    target_scales = y.mean().abs().replace(0, np.nan).to_dict()
 
     for train_idx, val_idx in kf.split(X_raw):
         X_fold_train_raw = X_raw.iloc[train_idx].copy()

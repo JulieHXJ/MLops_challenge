@@ -120,30 +120,6 @@ def create_model_assets(
                     y=y,
                 )
 
-
-
-                ##debugging
-                nrmse_keys = [
-                    key
-                    for key in cv_metrics.keys()
-                    if "nrmse" in key
-                ]
-
-                context.log.info(
-                    f"{_experiment_name} CV metric keys sample: {list(cv_metrics.keys())[:30]}"
-                )
-
-                context.log.info(
-                    f"{_experiment_name} CV NRMSE keys: {nrmse_keys[:20]}"
-                )
-
-                if not nrmse_keys:
-                    raise RuntimeError(
-                        f"No NRMSE metrics generated for {_experiment_name}. "
-                        "Check cross_validate_multioutput_model() and evaluate_multioutput_model()."
-                    )
-
-
                 # Log per-fold metrics as nested runs
                 for fold_idx, fm in enumerate(fold_metrics):
                     with mlflow.start_run(run_name=f"fold_{fold_idx + 1}", nested=True):
