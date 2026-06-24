@@ -131,7 +131,6 @@ def update_champions(
                 target, challenger_model, challenger_rmse, challenger_r2, challenger_run_id, prior
             )
 
-
         current_rmse = challenger_rmse if status != "defended" else prior["rmse"]
         current_r2 = challenger_r2 if status != "defended" else prior["r2"]
         prior_rmse = prior["rmse"] if prior else None
@@ -168,8 +167,8 @@ def update_champions(
                 except Exception as e:
                     print(f"Warning: could not load champions: {e}")
 
-            source_uri = f"lakefs://{config['repo']}/{ref}/processed/{champion_mn}_model_metrics/model.joblib"
-            features_uri = f"lakefs://{config['repo']}/{ref}/processed/{champion_mn}_model_metrics/feature_names.joblib"
+            source_uri = f"lakefs://{config['repo']}/{ref}/processed/{champion_mn}_model/model.joblib"
+            features_uri = f"lakefs://{config['repo']}/{ref}/processed/{champion_mn}_model/feature_names.joblib"
             
             try:
                 with lakefs_fs.open(source_uri, "rb") as f:

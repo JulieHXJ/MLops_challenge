@@ -409,6 +409,3 @@ def build_experiment(active: dict[str, dict]) -> dict[str, dict]:
 
 
 experiment = build_experiment(ACTIVE_EXPERIMENTS)
-
-
-experiment = build_experiment(ACTIVE_EXPERIMENTS)
