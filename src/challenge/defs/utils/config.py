@@ -128,6 +128,9 @@ class FeatureGroups:
         "f017_min_y"
     ]
     CURVE_ALL = F017_CURVE + F090_CURVE
+    BASELINE = [
+        "f029", "f073"
+    ]
 
 
 FEATURE_SETS: dict[str, list[str]] = {
@@ -172,6 +175,7 @@ FEATURE_SETS: dict[str, list[str]] = {
         ]
     ),
     "hand_picked": FeatureGroups.HAND_PICKED,
+    "baseline": FeatureGroups.BASELINE
 }
 
 # ==================================================
@@ -195,7 +199,7 @@ MODEL_PARAMS: dict[str, dict] = {
     "elastic_net": {
         "alpha": 0.1,
         "l1_ratio": 0.5,
-        "max_iter": 10000,
+        "max_iter": 2000,
         "random_state": RANDOM_STATE,
     },
     # More L1 pressure → implicit feature selection,
@@ -203,12 +207,12 @@ MODEL_PARAMS: dict[str, dict] = {
     "elastic_net_sparse": {
         "alpha": 0.5,
         "l1_ratio": 0.8,
-        "max_iter": 10000,
+        "max_iter": 2000,
         "random_state": RANDOM_STATE,
     },
 
     "extra_trees": {
-        "n_estimators": 7000,
+        "n_estimators": 1000,
         "max_depth": 3,
         "min_samples_leaf": 3,
         "random_state": RANDOM_STATE,
@@ -216,7 +220,7 @@ MODEL_PARAMS: dict[str, dict] = {
     },
 
     "random_forest": {
-        "n_estimators": 10000,
+        "n_estimators": 2000,
         "max_depth": 3,
         "random_state": RANDOM_STATE,
         "n_jobs": -1,
@@ -224,7 +228,7 @@ MODEL_PARAMS: dict[str, dict] = {
     # Deeper trees — f021/f085 may need more complex splits
     # to capture their variance
     "random_forest_deep": {
-        "n_estimators": 10000,
+        "n_estimators": 2000,
         "max_depth": 5,
         "min_samples_leaf": 2,
         "random_state": RANDOM_STATE,
@@ -232,7 +236,7 @@ MODEL_PARAMS: dict[str, dict] = {
     },
 
     "xgboost": {
-        "n_estimators": 10000,
+        "n_estimators": 2000,
         "learning_rate": 0.05,
         "max_depth": 3,
         "subsample": 0.8,
@@ -258,7 +262,7 @@ MODEL_PARAMS: dict[str, dict] = {
     },
 
     "catboost": {
-        "iterations": 10000,
+        "iterations": 2000,
         "learning_rate": 0.05,
         "depth": 4,
         "loss_function": "MultiRMSE",
@@ -271,7 +275,7 @@ MODEL_PARAMS: dict[str, dict] = {
     # on small dataset (318 rows). l2_leaf_reg dampens
     # predictions on the large-magnitude targets
     "catboost_regularised": {
-        "iterations": 10000,
+        "iterations": 2000,
         "learning_rate": 0.03,
         "depth": 3,              # shallower → less overfit on 318 rows
         "l2_leaf_reg": 5.0,      # L2 on leaf values — key for large-scale targets
@@ -284,7 +288,7 @@ MODEL_PARAMS: dict[str, dict] = {
     # Wider + bagging — diversity helps when targets
     # have very different magnitudes
     "catboost_bagging": {
-        "iterations": 10000,
+        "iterations": 2000,
         "learning_rate": 0.005,
         "depth": 3,
         "l2_leaf_reg": 3.0,
@@ -398,6 +402,21 @@ ACTIVE_EXPERIMENTS: dict[str, dict] = {
         "feature_set": "hand_picked",
         "transform": standard_scaling("hand_picked"),
     },
+    "linear_regression_baseline":{
+        "model": "linear_regression",
+        "feature_set": "baseline",
+        "transform": no_scaling(),
+    },
+    "linear_regression_standarised_baseline":{
+        "model": "linear_regression",
+        "feature_set": "baseline",
+        "transform": standard_scaling("baseline"),
+    },
+    "trial-1":{
+        "model": "linear_regression",
+        "feature_set": "hand_picked",
+        "transform": standard_scaling("hand_picked"),
+    }
 }
 
 

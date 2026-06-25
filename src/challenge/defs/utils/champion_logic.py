@@ -261,17 +261,19 @@ def update_champions(
             )
 
             champion_artifact_branch = ACCEPTED_MODEL_BRANCH
-            champion_model = challenger_model
-            champion_source_run_id = challenger_source_run_id
-            champion_metrics = challenger_metrics
 
-            champion_registry_run_id = _log_champion(
+            registry_run_id = _log_champion(
                 target=target,
                 model_name=challenger_model,
                 source_run_id=challenger_source_run_id,
                 metrics=challenger_metrics,
                 artifact_branch=champion_artifact_branch,
             )
+
+            champion_model = challenger_model
+            champion_source_run_id = challenger_source_run_id
+            champion_registry_run_id = registry_run_id
+            champion_metrics = challenger_metrics
 
         elif is_better(challenger_nrmse, prior[PRIMARY_METRIC]):
             status = "new_champion"
@@ -283,17 +285,19 @@ def update_champions(
             )
 
             champion_artifact_branch = ACCEPTED_MODEL_BRANCH
-            champion_model = challenger_model
-            champion_source_run_id = challenger_source_run_id
-            champion_metrics = challenger_metrics
 
-            champion_registry_run_id = _log_champion(
+            registry_run_id = _log_champion(
                 target=target,
                 model_name=challenger_model,
                 source_run_id=challenger_source_run_id,
                 metrics=challenger_metrics,
                 artifact_branch=champion_artifact_branch,
             )
+
+            champion_model = challenger_model
+            champion_source_run_id = challenger_source_run_id
+            champion_registry_run_id = registry_run_id
+            champion_metrics = challenger_metrics
 
         else:
             status = "defended"
@@ -363,7 +367,40 @@ def update_champions(
             "registration": registration_info,
         }
             
-    return {"champion_report": champion_report}
+    output_dict = {"champion_report": champion_report}
+
+    for target, info in champion_report.items():
+        champion_mn = info["model_name"]
+
+        if champion_mn is None:
+            continue
+
+        artifact_branch = info.get("artifact_branch", ACCEPTED_MODEL_BRANCH)
+
+        source_uri = (
+            f"lakefs://{cfgs['repo']}/{artifact_branch}/processed/{champion_mn}_model/model.joblib"
+        )
+
+        features_uri = (
+            f"lakefs://{cfgs['repo']}/{artifact_branch}/processed/{champion_mn}_model/feature_names.joblib"
+        )
+        
+        try:
+            with fs.open(source_uri, "rb") as f:
+                model_obj = joblib.load(f)
+                
+            with fs.open(features_uri, "rb") as f:
+                features_obj = joblib.load(f)
+                    
+            output_dict[f"{target}"] = model_obj
+            output_dict[f"{target}_features"] = features_obj
+        except Exception as e:
+            print(
+                f"Failed to read champion model/features for {target}. "
+                f"model={champion_mn}, branch={artifact_branch}: {e}"
+            )
+            
+    return output_dict
 
 
 def _log_champion(

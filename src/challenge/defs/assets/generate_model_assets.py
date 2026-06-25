@@ -77,7 +77,7 @@ def create_model_assets(
             io_manager_key="lakefs_io_manager",
             metadata={
                 "lakefs_branch": experiment_name,
-                "promote_to": "dev"
+                "source_branch": "main"
             },
         )
         def train_model(

@@ -18,7 +18,12 @@ def create_champion_assets(experiment_cfg: dict):
         name="champion_selector",
         group_name="target_wise_champions",
         deps=[f"{mn}_model" for mn in model_names],
-        io_manager_key="lakefs_io_manager"
+        io_manager_key="lakefs_io_manager",
+        metadata={
+            "lakefs_branch": "champion_selector",
+            "source_branch": "main",
+            "promote_to": "champion",
+        }
     )
     def champion_selector(context: dg.AssetExecutionContext):
         """Compare all models per target, crown champion per target."""

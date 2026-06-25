@@ -10,6 +10,7 @@ from lakefs_spec import LakeFSFileSystem
 from challenge.defs.utils.lakefs_helper import (
     commit_lakefs_branch,
     get_lakefs_config,
+    ensure_lakefs_branch,
 )
 
 _cached_git_commit = None
@@ -68,7 +69,7 @@ class LakeFSCSVIOManager(dg.IOManager):
         ):
             return context.definition_metadata["lakefs_branch"]
 
-        return config["branch"]
+        return config["source_branch"]
 
     def _get_lakefs_uri(
         self, context: Any, ext: str = "csv", key: str | None = None
@@ -91,24 +92,38 @@ class LakeFSCSVIOManager(dg.IOManager):
         obj: Any,
     ) -> None:
         """Write an output to lakeFS and commit the branch."""
+        config = get_lakefs_config()
         branch = self._get_branch(context)
+        
+        source_branch = config["source_branch"]
+        champion_branch = config["champion_branch"]
+
+        if (
+            hasattr(context, "metadata")
+            and context.metadata
+            and "source_branch" in context.metadata
+        ):
+            source_branch = context.metadata["source_branch"]
+        elif (
+            getattr(context, "definition_metadata", None)
+            and "source_branch" in context.definition_metadata
+        ):
+            source_branch = context.definition_metadata["source_branch"]
 
         promote_to = None
         if hasattr(context, "metadata") and context.metadata and "promote_to" in context.metadata:
             promote_to = context.metadata["promote_to"]
         elif getattr(context, "definition_metadata", None) and "promote_to" in context.definition_metadata:
             promote_to = context.definition_metadata["promote_to"]
+        
+        if promote_to is True or promote_to == "champion":
+            promote_to = champion_branch
 
-        # If writing to a non-default branch, ensure it exists!
-        default_branch = get_lakefs_config()["branch"]
-        if branch != default_branch:
-            from challenge.defs.utils.lakefs_helper import ensure_lakefs_branch
+        # ensure experiemnt branched and champion branches exist
+        ensure_lakefs_branch(branch = branch, source_branch = source_branch)
 
-            ensure_lakefs_branch(branch, source_branch=default_branch)
-            
-        if promote_to and promote_to != default_branch:
-            from challenge.defs.utils.lakefs_helper import ensure_lakefs_branch
-            ensure_lakefs_branch(promote_to, source_branch=default_branch)
+        if promote_to and promote_to != branch:
+            ensure_lakefs_branch(branch=promote_to, source_branch=source_branch)
 
         is_df = isinstance(obj, pd.DataFrame)
         is_dict = isinstance(obj, dict)

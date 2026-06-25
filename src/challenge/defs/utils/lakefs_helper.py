@@ -28,12 +28,17 @@ def get_lakefs_config() -> dict:
     """Read lakeFS configuration from environment variables."""
     load_dotenv(find_dotenv())
 
+    source_branch = os.getenv("LAKEFS_SOURCE_BRANCH", "main")
+    champion_branch = os.getenv("LAKEFS_CHAMPION_BRANCH", "dev")
+
     config = {
         "endpoint": os.getenv("LAKEFS_ENDPOINT"),
         "access_key_id": os.getenv("LAKEFS_ACCESS_KEY_ID"),
         "secret_access_key": os.getenv("LAKEFS_SECRET_ACCESS_KEY"),
         "repo": os.getenv("LAKEFS_REPO"),
-        "branch": os.getenv("LAKEFS_BRANCH"),
+        "branch": source_branch,
+        "source_branch": source_branch,
+        "champion_branch": champion_branch,
         "registered_model_prefix": os.getenv("REGISTERED_MODEL_PREFIX"),
     }
 
@@ -50,7 +55,7 @@ def ensure_lakefs_branch(branch: str, source_branch: str | None = None) -> None:
     config = get_lakefs_config()
     client = get_lakefs_client()
     if source_branch is None:
-        source_branch = config["branch"]
+        source_branch = config["source_branch"]
 
     repo = lakefs.Repository(config["repo"], client=client)
     try:
